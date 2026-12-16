@@ -14,12 +14,15 @@ Five changes per run. "Prepared" is the time to get the next video ready; "asked
 | 2. Two `<video>` elements | 4K | not run | not run | Skipped: 1080 already failed |
 | 3. One AVPlay, last frame held | 4K | does not apply | 3123-4255 ms (changes 2-5) | Frozen, no black. Judged "a couple of seconds" by eye; the log says 3602-4734 ms without progress |
 | 3. One AVPlay, last frame held | 1080 | not run | not run | |
+| 5. Two AVPlay players, fast change | 4K | 596-865 ms (changes 2-5) | 2010-3516 ms | A short black and a short freeze |
 
 With techniques 1 and 2 the old video stops advancing at about the moment the next one starts preparing. This TV did not keep two videos going at once, so the next video cannot be prepared minutes ahead. The 9 s come from the trial's own wait before each change.
 
 Technique 3 has the shortest pause measured so far. The long wait does not apply to it.
 
-Not tried: technique 1 changing as soon as the next video is prepared. Adding its own times (prepare plus ask) suggests 1.1 to 1.8 s of frozen picture, shorter than technique 3.
+Technique 5 was added to shorten the pause: two AVPlay players, the next one prepared at the change itself. The estimate was 1.1 to 1.8 s; it measured 2841-4322 ms and showed black. A player that has just been prepared takes 2 to 3.5 s to move, against 0.5 s after waiting 8 s.
+
+Proposed for this TV: technique 3, the only one without black and with a short pause.
 
 Not checked yet: stopping and restarting the relay, the screen saver coming back, removing the trial app.
 
