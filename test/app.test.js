@@ -33,7 +33,9 @@ function catalog() {
 // Everything the app talks to, faked, with a clock that moves only when asked.
 function world(options) {
   options = options || {};
+  // Timers run on a clock that stops while the TV is off; the wall clock does not.
   var now = Date.UTC(2026, 11, 16, 12, 0, 0);
+  var asleep = 0;
   var timers = [];
   var log = [];
   var w = {
@@ -46,7 +48,7 @@ function world(options) {
     prepares: [],
     events: null,
     screen: { offline: null, place: null, clock: null, splash: true, menu: null },
-    now: function () { return now; },
+    now: function () { return now + asleep; },
     wait: function (ms, fn) {
       var timer = { at: now + ms, fn: fn, cancelled: false };
       timers.push(timer);
@@ -64,8 +66,8 @@ function world(options) {
       }
       now = end;
     },
-    // The TV was off: time passes and nothing runs.
-    jump: function (ms) { now += ms; },
+    // The TV was off: the wall clock moves, timers do not.
+    jump: function (ms) { asleep += ms; },
     lastPlay: function () { return w.plays[w.plays.length - 1]; },
     // The player shows what it was last asked to play.
     starts: function () { w.events.started(w.lastPlay().url); },
@@ -339,6 +341,20 @@ t('sleep counts from opening or from the change, and exits if it expired while t
   w.app.visible();
   assert.strictEqual(w.log[w.log.length - 1], 'exit');
   assert.strictEqual(w.plays.length, plays, 'no video when it expired');
+});
+
+t('the sleep timer keeps its deadline across a TV that was off', function () {
+  var w = world();
+  w.settings.set('sleep', 30);
+  w.app.start();
+  w.starts();
+  w.advance(10 * MINUTE);
+  w.app.hidden();
+  w.jump(15 * MINUTE);
+  w.app.visible();
+  w.starts();
+  w.advance(5 * MINUTE);
+  assert.strictEqual(w.log[w.log.length - 1], 'exit', 'at 30 minutes of real time');
 });
 
 t('every exit path stops the player and turns the saver on before exit', function () {

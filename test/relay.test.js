@@ -246,6 +246,31 @@ t('answers 502, never part of a file, when the index fails twice', failingIndex(
   assert.strictEqual(body.length, 0);
 }));
 
+t('an index read that goes silent is given up and tried again', function (done) {
+  var film = movie(4000);
+  var files = {};
+  files[PATH] = film.apple;
+  var tries = 0;
+  upstream(files, function (req, res) {
+    if (req.headers.range !== 'bytes=0-63' || ++tries > 1) return false;
+    res.writeHead(206, { 'content-length': 64, 'content-range': 'bytes 0-63/' + film.apple.length });
+    res.write(film.apple.slice(0, 10));
+    return true;
+  }, function (apple) {
+    var relay = service.createRelay({ port: 0, host: '127.0.0.1', upstreamPort: apple.port, ca: [apple.ca],
+      readTimeoutMs: 300, exit: function () {} });
+    relay.start(function (server) {
+      call(server.address().port, 'GET', PATH, {}, function (res, body) {
+        assert.strictEqual(res.statusCode, 200);
+        assert(body.equals(film.played));
+        assert.strictEqual(tries, 2);
+        apple.close();
+        relay.stop(function () { done(); });
+      });
+    });
+  });
+});
+
 t('rejects other paths and methods', function (done) {
   withRelay({}, null, function (on) {
     call(on.port, 'GET', '/other', {}, function (other) {

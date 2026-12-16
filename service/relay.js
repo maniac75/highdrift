@@ -16,6 +16,9 @@ var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
 var PASSED = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
 var ANSWER_TIMEOUT_MS = 15000;
+// Reads the relay keeps for itself (an index, the catalogue) have no paused player
+// behind them, so a silence this long is a dead connection.
+var READ_TIMEOUT_MS = 60000;
 var HEAD_BYTES = 64;
 var MAX_INDEX_BYTES = 4 * 1024 * 1024;
 var MOVIES_KEPT = 4;
@@ -173,6 +176,7 @@ function createRelay(options) {
   var upstreamPort = choose(options.upstreamPort, 443);
   var ca = choose(options.ca, APPLE_ROOTS);
   var answerTimeout = choose(options.answerTimeoutMs, ANSWER_TIMEOUT_MS);
+  var readTimeout = choose(options.readTimeoutMs, READ_TIMEOUT_MS);
   var exit = choose(options.exit, exitService);
   var server = null;
   var sockets = [];
@@ -204,10 +208,15 @@ function createRelay(options) {
   function read(path, from, to, callback) {
     // A dropped answer can be reported by the answer, the request or both.
     function done(data, total) {
+      clearTimeout(deadline);
       if (callback) callback(data, total);
       callback = null;
     }
-    ask(path, 'GET', 'bytes=' + from + '-' + to, function (answer) {
+    var deadline = setTimeout(function () {
+      upstream.abort();
+      done(false);
+    }, readTimeout);
+    var upstream = ask(path, 'GET', 'bytes=' + from + '-' + to, function (answer) {
       var chunks = [];
       var total = /\/(\d+)$/.exec(answer.headers['content-range'] || '');
       if (answer.statusCode !== 206 || !total) { answer.resume(); done(answer.statusCode < 500 && null); return; }
@@ -364,9 +373,14 @@ function createRelay(options) {
   function fetchCatalog(done) {
     var finished = false;
     function finish(json) {
+      clearTimeout(deadline);
       if (!finished) done(json);
       finished = true;
     }
+    var deadline = setTimeout(function () {
+      upstream.abort();
+      finish(null);
+    }, readTimeout);
     var upstream = ask(CATALOG_PATH, 'GET', null, function (answer) {
       if (answer.statusCode !== 200) { answer.resume(); finish(null); return; }
       var chunks = [];

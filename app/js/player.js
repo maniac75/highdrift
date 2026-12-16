@@ -92,7 +92,7 @@
     function load(slot, options) {
       slot.handle.load(slot.url, options || {}, {
         progress: function () { onProgress(slot); },
-        ended: function () { if (!slot.dropped && slot === current) events.ended(slot.url); },
+        ended: function () { if (!slot.dropped && slot === current && !incoming) events.ended(slot.url); },
         error: function (reason) { onError(slot, reason); }
       }, function (error) { onReady(slot, error); });
     }
@@ -102,6 +102,8 @@
       incoming = null;
       var slot;
       if (next && next.url === url) {
+        // The old video stays on screen until the new one moves; it is no longer watched.
+        if (current) unwatch(current);
         slot = next;
         next = null;
         incoming = slot;

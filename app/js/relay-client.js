@@ -6,11 +6,13 @@
   var LOOK_MS = 300;
   var LAUNCH_MS = 3000;
   var GIVE_UP_MS = 12000;
+  var SEARCH_AGAIN_MS = 60000;
 
   root.createRelayClient = function (env) {
     var base = 'http://127.0.0.1:' + env.port;
     var up = false;
     var gaveUp = false;
+    var gaveUpAt = 0;
     var callbacks = null;
 
     // 'ready', 'old' for ours from another version, 'foreign' or 'silent'.
@@ -40,15 +42,17 @@
       waiting.forEach(function (callback) { callback(up); });
     }
 
+    // Time is counted in looks, not by the clock, which jumps when the TV sleeps.
     function search() {
-      var startedAt = env.now();
+      var looks = 0;
       var launches = 0;
+      if (gaveUp && env.now() - gaveUpAt >= SEARCH_AGAIN_MS) gaveUp = false;
       (function check() {
         look(function (state) {
-          var waited = env.now() - startedAt;
+          var waited = looks++ * LOOK_MS;
           if (state === 'ready') { finish(true); return; }
           if (state === 'foreign' || gaveUp) { finish(false); return; }
-          if (waited >= GIVE_UP_MS) { gaveUp = true; finish(false); return; }
+          if (waited >= GIVE_UP_MS) { gaveUp = true; gaveUpAt = env.now(); finish(false); return; }
           if (state === 'old') env.request('POST', base + '/stop', function () {});
           else if (waited >= launches * LAUNCH_MS) launch(launches++);
           env.wait(LOOK_MS, check);

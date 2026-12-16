@@ -254,6 +254,20 @@ t('the end of the playing video is reported', function () {
   assert.ok(p);
 });
 
+t('the old video is not watched or heard once the next one is on its way', function () {
+  var tv = fakeTv();
+  var events = recorder();
+  var p = playing(tv, events);
+  p.prepare('B');
+  tv.advance(10000);
+  p.play('B');
+  tv.advance(player.FADE_MS);
+  tv.handles[1].loaded();
+  tv.handles[0].ends();
+  tv.advance(6000);
+  assert.deepStrictEqual(events.log, ['started A'], 'A neither stalls nor ends while B starts');
+});
+
 t('stop releases every player', function () {
   var tv = fakeTv();
   var events = recorder();

@@ -178,10 +178,15 @@
     }
 
     function armSleep() {
-      cancelSleep = cancel(cancelSleep);
       var minutes = settings.get('sleep');
       sleepDeadline = minutes ? tv.now() + minutes * MINUTE : null;
-      if (sleepDeadline) cancelSleep = tv.wait(minutes * MINUTE, leave);
+      waitForSleep();
+    }
+
+    // Timers stop while the TV is off, so the wait is measured again from the deadline.
+    function waitForSleep() {
+      cancelSleep = cancel(cancelSleep);
+      if (sleepDeadline !== null) cancelSleep = tv.wait(Math.max(0, sleepDeadline - tv.now()), leave);
     }
 
     // ── Leaving ──
@@ -226,6 +231,7 @@
         if (exiting || !hiddenNow) return;
         hiddenNow = false;
         if (sleepDeadline !== null && tv.now() >= sleepDeadline) { leave(); return; }
+        waitForSleep();
         drawClock();
         if (playlist) show(playlist.current());
         else loadCatalog();

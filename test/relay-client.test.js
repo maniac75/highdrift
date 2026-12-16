@@ -156,3 +156,30 @@ t('a service that died is launched again', function () {
   on.run(1000);
   assert.deepEqual(got.answers, [true]);
 });
+
+t('after giving up, it searches and launches again a minute later', function () {
+  var on = tv(function () { return null; });
+  var client = createRelayClient(on.env);
+  ask(client);
+  on.run(12500);
+  var launched = on.log.length;
+  ask(client);
+  on.run(1000);
+  assert.strictEqual(on.log.length, launched, 'not before a minute');
+  on.run(60000);
+  var got = ask(client);
+  on.run(100);
+  assert.ok(on.log.length > launched, 'launched again');
+  assert.deepEqual(got.answers, [], 'and waits for it');
+});
+
+t('a jump of the wall clock, as when the TV sleeps, does not end a search early', function () {
+  var on = tv(function () { return null; });
+  var jumped = 0;
+  on.env.now = function () { return on.time + jumped; };
+  var got = ask(createRelayClient(on.env));
+  on.run(1000);
+  jumped = 10 * 60000;
+  on.run(1000);
+  assert.deepEqual(got.answers, [], 'still looking');
+});

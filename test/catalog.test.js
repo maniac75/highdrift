@@ -66,9 +66,11 @@ function get(port, path, done) {
   });
 }
 
-function withRelay(served, intercept, run) {
+function withRelay(served, intercept, run, extra) {
   upstream(served, intercept, function (apple) {
-    var relay = service.createRelay({ port: 0, host: '127.0.0.1', upstreamPort: apple.port, ca: [apple.ca] });
+    var options = { port: 0, host: '127.0.0.1', upstreamPort: apple.port, ca: [apple.ca] };
+    Object.keys(extra || {}).forEach(function (key) { options[key] = extra[key]; });
+    var relay = service.createRelay(options);
     relay.start(function (server) {
       run(apple, server.address().port, function (done) { apple.close(); relay.stop(function () { done(); }); });
     });
@@ -142,6 +144,27 @@ t('/catalog answers 502 when Apple fails', function (done) {
       end(done);
     });
   });
+});
+
+t('/catalog gives up on a download that goes silent, and asks again later', function (done) {
+  var served = {};
+  served[TAR_PATH] = archive();
+  var tries = 0;
+  withRelay(served, function (req, res) {
+    if (++tries > 1) return false;
+    res.writeHead(200, { 'content-length': 100000 });
+    res.write(Buffer.alloc(10));
+    return true;
+  }, function (apple, port, end) {
+    get(port, '/catalog', function (res) {
+      assert.strictEqual(res.statusCode, 502);
+      get(port, '/catalog', function (again) {
+        assert.strictEqual(again.statusCode, 200);
+        assert.strictEqual(tries, 2);
+        end(done);
+      });
+    });
+  }, { readTimeoutMs: 300 });
 });
 
 t('/catalog answers 502 for a damaged archive', function (done) {
