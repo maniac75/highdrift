@@ -1,0 +1,22 @@
+// What each remote key does. Volume and mute (null) stay with the TV. With the
+// menu closed any key the app does not use leaves, so nobody is ever trapped.
+(function (root) {
+  var OK = 13, LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, BACK = 10009, EXIT = 10182;
+  var TV_KEYS = [447, 448, 449];
+
+  root.keyAction = function (code, menuOpen) {
+    if (TV_KEYS.indexOf(code) >= 0) return null;
+    if (!menuOpen) {
+      if (code === OK) return 'menu';
+      if (code === RIGHT) return 'next';
+      if (code === LEFT) return 'previous';
+      return 'exit';
+    }
+    if (code === UP) return 'up';
+    if (code === DOWN) return 'down';
+    if (code === OK) return 'choose';
+    if (code === BACK) return 'close';
+    if (code === EXIT) return 'exit';
+    return 'ignore';
+  };
+})(typeof module !== 'undefined' ? module.exports : (window.HD = window.HD || {}));
