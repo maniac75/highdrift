@@ -1,0 +1,58 @@
+/* Highdrift draws for a 1920 x 1080 TV. The video plays on a plane below the
+   page, so the page stays transparent except for what sits over the video. */
+html, body {
+  margin: 0; width: 1920px; height: 1080px; overflow: hidden;
+  background: transparent; color: #fff;
+  font-family: 'SamsungOne', 'Tizen Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#players object { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+#shade, #splash {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  background: #000; opacity: 0; transition: opacity 0.45s ease-in-out;
+}
+#shade.shown, #splash.shown { opacity: 1; }
+#splash { z-index: 6; transition-duration: 0.8s; }
+#splash span {
+  position: absolute; left: 0; right: 0; top: 500px; text-align: center;
+  font-size: 56px; font-weight: 300; letter-spacing: 14px; color: rgba(255, 255, 255, 0.28);
+}
+
+#place, #clock {
+  position: absolute; bottom: 64px; z-index: 4;
+  font-size: 34px; line-height: 44px; font-weight: 400;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6);
+  opacity: 0; transition: opacity 1.6s ease-out;
+}
+#place { left: 80px; max-width: 1240px; }
+#clock { right: 80px; color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
+#place.shown { opacity: 1; transition-duration: 0.6s; }
+#clock.shown { opacity: 1; }
+
+#offline {
+  position: absolute; z-index: 7; left: 560px; width: 800px; top: 490px;
+  padding: 26px 0; text-align: center; font-size: 36px;
+  background: rgba(0, 0, 0, 0.6); border-radius: 12px; display: none;
+}
+#offline.shown { display: block; }
+
+#menu {
+  position: absolute; z-index: 3; top: 0; right: 0; width: 600px; height: 1080px;
+  box-sizing: border-box; padding: 120px 0 0;
+  background: rgba(12, 14, 18, 0.78);
+  opacity: 0; transition: opacity 0.2s linear; visibility: hidden;
+}
+#menu.shown { opacity: 1; visibility: visible; }
+#menu .title {
+  display: block; margin: 0 56px 28px; font-size: 28px; letter-spacing: 6px;
+  text-transform: uppercase; color: rgba(255, 255, 255, 0.5);
+}
+#menu .row {
+  display: flex; align-items: center; height: 66px; padding: 0 56px;
+  font-size: 30px; border-left: 6px solid transparent;
+}
+#menu .row.focused { background: rgba(255, 255, 255, 0.16); border-left-color: #fff; }
+#menu .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#menu .value { margin-left: 24px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+#menu .row.focused .value { color: #fff; }
