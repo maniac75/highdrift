@@ -140,9 +140,11 @@
     single = null;
   }
 
+  // fast: the next one is prepared at the change itself, and starts as soon as it is ready.
   var TECHNIQUES = [
-    { name: '1 two AVPlay players', make: storePlayer },
-    { name: '2 two video elements', make: elementPlayer },
+    { name: '5 two AVPlay, fast change', make: storePlayer, fast: true },
+    { name: '1 two AVPlay players', make: storePlayer, waits: true },
+    { name: '2 two video elements', make: elementPlayer, waits: true },
     { name: '3 one AVPlay, frozen frame', make: frozenPlayer },
     { name: '4 stop and restart the relay', make: null }
   ];
@@ -239,12 +241,13 @@
 
   function fiveChanges() {
     var left = CHANGES;
+    var fast = TECHNIQUES[technique].fast;
     function step() {
-      later(PREPARE_AFTER_MS, function () { prepareNext(); });
+      if (!fast) later(PREPARE_AFTER_MS, function () { prepareNext(); });
       later(WATCH_MS, function () {
         if (left-- === 0) { endRun('done: ' + CHANGES + ' changes'); return; }
         log('CHANGE ' + (CHANGES - left));
-        change(step);
+        if (fast) prepareNext(function () { change(step); }); else change(step);
       });
     }
     begin(step);
@@ -318,12 +321,12 @@
     var code = event.keyCode;
     if (code === 10009 || code === 27) { if (run) endRun('stopped'); else leave(); return; }
     if (run) return;
-    if (code === 38 || code === 40) technique = (technique + (code === 40 ? 1 : 3)) % 4;
+    if (code === 38 || code === 40) technique = (technique + (code === 40 ? 1 : TECHNIQUES.length - 1)) % TECHNIQUES.length;
     else if (code === 37 || code === 39) quality = quality === '4K' ? '1080' : '4K';
     else if (code === 13) { if (TECHNIQUES[technique].make) fiveChanges(); else restartRelay(); }
     else if (code === 10252 || code === 415 || code === 19 || code === 80) {
-      if (technique === 2) log('the long wait does not apply: nothing is prepared');
-      else if (technique < 2) longWait();
+      if (TECHNIQUES[technique].waits) longWait();
+      else log('the long wait does not apply: nothing is prepared');
     }
     heading();
   });
