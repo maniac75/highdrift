@@ -24,7 +24,9 @@ Technique 5 was added to shorten the pause: two AVPlay players, the next one pre
 
 Chosen for this TV by the owner: technique 3, the only one without black and with a short pause.
 
-Not checked yet: stopping and restarting the relay, the screen saver coming back, removing the trial app.
+Stopping and restarting the relay works: it answered the stop with 200, was gone 1.5 s later, and was back 641 ms after being launched again.
+
+Not checked yet: the screen saver coming back, removing the trial app.
 
 ## Tizen 10
 
