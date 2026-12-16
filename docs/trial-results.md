@@ -22,7 +22,7 @@ Technique 3 has the shortest pause measured so far. The long wait does not apply
 
 Technique 5 was added to shorten the pause: two AVPlay players, the next one prepared at the change itself. The estimate was 1.1 to 1.8 s; it measured 2841-4322 ms and showed black. A player that has just been prepared takes 2 to 3.5 s to move, against 0.5 s after waiting 8 s.
 
-Proposed for this TV: technique 3, the only one without black and with a short pause.
+Chosen for this TV by the owner: technique 3, the only one without black and with a short pause.
 
 Not checked yet: stopping and restarting the relay, the screen saver coming back, removing the trial app.
 
