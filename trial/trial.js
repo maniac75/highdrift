@@ -60,12 +60,18 @@
     return object;
   }
 
-  function storePlayer(quality, progress) {
+  function storePlayer(quality, progress, noPrebuffer) {
     var object = avplayObject();
     var player = webapis.avplaystore.getPlayer();
     return {
       prepare: function (url, ready) {
         setUpAvplay(player, url, quality, progress);
+        if (noPrebuffer) {
+          attempt('PREBUFFER_MODE', function () {
+            player.setStreamingProperty('PREBUFFER_MODE', '0');
+            log('PREBUFFER_MODE 0 accepted');
+          });
+        }
         player.prepareAsync(ready, function (e) { log('prepare failed: ' + describe(e)); });
       },
       start: function () { player.play(); },
@@ -141,7 +147,11 @@
   }
 
   // fast: the next one is prepared at the change itself, and starts as soon as it is ready.
+  // Technique 1 plus one Samsung setting, on every player prepared behind another.
+  function quietStorePlayer(quality, progress) { return storePlayer(quality, progress, run.now !== null); }
+
   var TECHNIQUES = [
+    { name: '6 two AVPlay, PREBUFFER_MODE 0', make: quietStorePlayer, waits: true },
     { name: '5 two AVPlay, fast change', make: storePlayer, fast: true },
     { name: '1 two AVPlay players', make: storePlayer, waits: true },
     { name: '2 two video elements', make: elementPlayer, waits: true },
