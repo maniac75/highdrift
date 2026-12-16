@@ -1,0 +1,57 @@
+// What the viewer chose, remembered between uses. Anything stored that is not a
+// value the app knows falls back to its default, so a damaged or older copy
+// never stops the videos.
+(function (root) {
+  var KEY = 'highdrift.settings';
+
+  function oneOf(values) {
+    return function (value) { return values.indexOf(value) >= 0; };
+  }
+  function isBoolean(value) { return value === true || value === false; }
+
+  // Lists keep only their texts; anything else in them is dropped.
+  function texts(value) {
+    if (!(value instanceof Array)) return null;
+    return value.filter(function (item) { return typeof item === 'string'; });
+  }
+
+  root.createSettings = function (storage, tvLanguage) {
+    var language = /^es/i.test(tvLanguage || '') ? 'es' : 'en';
+    var rules = {
+      categories: { list: true, fallback: [] },
+      quality: { valid: oneOf(['auto', 'hd']), fallback: 'auto' },
+      clock: { valid: isBoolean, fallback: false },
+      place: { valid: isBoolean, fallback: true },
+      language: { valid: oneOf(['es', 'en']), fallback: language },
+      sleep: { valid: oneOf([0, 30, 60, 120]), fallback: 0 },
+      hidden: { list: true, fallback: [] },
+      seen: { list: true, fallback: [] }
+    };
+    var values = {};
+
+    function clean(key, value) {
+      var rule = rules[key];
+      if (rule.list) return texts(value) || rule.fallback.slice();
+      return rule.valid(value) ? value : rule.fallback;
+    }
+
+    var stored = null;
+    try { stored = JSON.parse(storage.getItem(KEY)); } catch (e) {}
+    if (!stored || typeof stored !== 'object' || stored instanceof Array) stored = {};
+    Object.keys(rules).forEach(function (key) { values[key] = clean(key, stored[key]); });
+
+    function copy(value) { return value instanceof Array ? value.slice() : value; }
+
+    return {
+      get: function (key) {
+        if (!rules[key]) throw new Error('unknown setting ' + key);
+        return copy(values[key]);
+      },
+      set: function (key, value) {
+        if (!rules[key]) throw new Error('unknown setting ' + key);
+        values[key] = clean(key, copy(value));
+        try { storage.setItem(KEY, JSON.stringify(values)); } catch (e) {}
+      }
+    };
+  };
+})(typeof module !== 'undefined' ? module.exports : (window.HD = window.HD || {}));
