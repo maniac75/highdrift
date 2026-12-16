@@ -31,3 +31,9 @@ Not checked yet: the screen saver coming back, removing the trial app.
 ## Tizen 10
 
 Not run.
+
+## Tizen 10
+
+The 4K panel is reported as true. `wrt:service` exists here and exports a `Service` class, not a `startService` function. With trial 0.1.1, which called `startService`, the relay did not start; `launchAppControl` reported "started" but the relay never answered. With 0.1.2, which uses `new Service(id).start()`, the relay is up.
+
+Not checked yet: the techniques, the long wait, the relay restart and the screen saver.
