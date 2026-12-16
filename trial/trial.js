@@ -297,8 +297,13 @@
     launchNew: function (id) {
       if (!window.wrtService) { this.launchOld(id); return; }
       log('launch: wrt:service');
-      window.wrtService.startService(id).then(function () { log('wrt:service: started'); },
-        function (e) { log('wrt:service: ' + describe(e)); });
+      attempt('wrt:service', function () {
+        // Tizen 10 exports a Service class and no startService function.
+        var api = window.wrtService;
+        var starting = api.Service ? new api.Service(id).start() : api.startService(id);
+        Promise.resolve(starting).then(function () { log('wrt:service: started'); },
+          function (e) { log('wrt:service: ' + describe(e)); });
+      });
     },
     launchOld: function (id) {
       log('launch: launchAppControl');
