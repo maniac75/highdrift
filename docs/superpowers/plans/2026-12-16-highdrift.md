@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** App para TV Samsung que reproduce los videos aéreos de Apple a pantalla completa, sin negro entre uno y otro.
+**Goal:** App para TV Samsung que reproduce los videos aéreos de Apple a pantalla completa, con un cambio corto y suave entre uno y otro.
 
 **Architecture:** Página web ES5 más un servicio Node propio en 127.0.0.1 que trae videos y catálogo. La lógica (catálogo, lista, menú, teclas) son módulos sin API de la TV, probados en el Mac; el reproductor queda detrás de una interfaz fija y su técnica la decide la prueba chica de la Parte 1.
 
@@ -206,11 +206,11 @@ Técnicas, en orden de preferencia:
 
 **Interfaces:**
 - Consumes: la técnica elegida en `docs/trial-results.md`.
-- Produces: `HD.createPlayer(tv, events) -> { play(url), prepare(url), stop() }`; `events`: `started(url)`, `ended(url)`, `failed(url, reason)`. `play` de una dirección ya preparada cambia sin negro.
+- Produces: `HD.createPlayer(tv, events) -> { play(url), prepare(url), stop() }`; `events`: `started(url)`, `ended(url)`, `failed(url, reason)`. `play` de una dirección ya preparada oscurece la imagen, cambia y la aclara con el primer avance del nuevo.
 
 - [ ] **Step 1:** Pruebas con `tv` falsa: `prepared video starts without reopening`; `the old video stays until the new one starts`; `ten quick plays open only the last one` (espera de 250 ms antes de abrir uno no preparado); `a late answer from a dropped video is ignored`; `no progress for 15 s reports failed`; `a paused prepared video never counts as stalled`; `stop releases every player`.
 - [ ] **Step 2:** Correr `node test/player.test.js`. Esperado: falla.
-- [ ] **Step 3:** Implementar con la técnica elegida.
+- [ ] **Step 3:** Implementar con la técnica elegida: dos reproductores de AVPlayStore, con `setStreamingProperty('PREBUFFER_MODE', '0')` después de `open` y solo en el que se prepara detrás de otro. Si falta AVPlayStore o falla el preparado, un reproductor con `setVideoStillMode`. Prueba con `tv` falsa: `only the video prepared behind another gets PREBUFFER_MODE 0`. El servicio parte con `new Service(id).start()` de `wrt:service` en Tizen 10 (no existe `startService`) y con `launchAppControl` en Tizen 5.0.
 - [ ] **Step 4:** Correr `npm test`. Esperado: todo pasa.
 - [ ] **Step 5:** Commit `feat: gapless player`.
 

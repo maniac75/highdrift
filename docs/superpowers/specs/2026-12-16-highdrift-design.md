@@ -84,7 +84,8 @@ que funcione en más versiones de Tizen.
 - Nombre del lugar abajo a la izquierda unos 5 s al comenzar cada video, y se
   desvanece. Se puede apagar en el menú.
 - Reloj abajo a la derecha, tenue, apagado por defecto. Formato según el idioma.
-- Paso entre videos: fundido corto, sin negro.
+- Paso entre videos: la imagen se oscurece suavemente justo antes del cambio y
+  se aclara con el video nuevo, así el negro corto parece intencional.
 
 ### Teclas (con video en pantalla)
 
@@ -170,8 +171,10 @@ de día o de noche según la hora.
   anterior: menos de 5 s en Tizen 5.0 y menos de 3 s en Tizen 10. Se mide igual
   que la referencia. No bajar de 3 s en Tizen 10 no es un fracaso: se informa
   cuánto dio.
-- Paso entre videos sin cuadro negro: el siguiente se prepara mientras corre el
-  actual.
+- Paso entre videos con un negro muy corto y sin imagen congelada: el siguiente
+  se prepara mientras corre el actual, en un segundo reproductor de Samsung con
+  `PREBUFFER_MODE` en 0. Medido en la prueba chica: cerca de 0,3 s en Tizen 10 y
+  0,9 s en Tizen 5.0. Respaldo: un solo reproductor con el último cuadro quieto.
 - Menú y flechas responden en menos de 0,2 s.
 - El catálogo se guarda en la TV y se renueva en segundo plano; nunca bloquea el
   primer video.
@@ -231,7 +234,7 @@ no se sigue hasta que decida. El resultado define el reproductor.
 
 ## Lo que queda al constructor
 
-- Reproductor a usar (el de Samsung o el del navegador), según la prueba chica.
+- Reproductor: decidido tras la prueba chica, el de Samsung en ambas TV.
 - Formato del catálogo de Apple, cómo leerlo y cómo traducir nombres y
   categorías.
 - Número de puerto, ID de la app y del servicio, versión mínima de Tizen.
