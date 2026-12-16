@@ -41,9 +41,10 @@ The 4K panel is reported as true. `wrt:service` exists here and exports a `Servi
 | 1. Two AVPlay players | 4K | 410-784 ms | 6-10 ms (changes 2-5) | A quick black and a very frozen picture |
 | 2. Two `<video>` elements | 4K | 402-777 ms | 254-263 ms (changes 2-5) | A long black, no freeze |
 | 3. One AVPlay, last frame held | 4K | does not apply | 319-2096 ms (changes 2-5) | No black, a short freeze; the log says 817-2591 ms without progress |
+| 6. Two AVPlay players, `PREBUFFER_MODE` 0 on the one prepared behind | 4K | not noted | not noted | No freeze, a black as short as a blink |
 
 The log of technique 1 looks perfect, 35 to 304 ms since the old video moved, and the screen did not. The playing time this TV reports keeps advancing without a moving picture, so here the log cannot judge a change: only the person watching can. When the freeze starts is not known yet.
 
-Proposed for this TV too: technique 3. It prepares nothing ahead, so the long wait does not apply.
+Technique 6 is the best so far on this TV: the setting removes the freeze of technique 1. The blink may come from closing the old player too early, since this TV reports playing time before the picture moves; not tested. If technique 6 is chosen, the long wait applies again. Technique 3 is the fallback, and prepares nothing ahead.
 
-Not checked yet: the relay restart and the screen saver.
+Not checked yet: the relay restart, the screen saver, and technique 6 on Tizen 5.0.
