@@ -1,0 +1,5 @@
+CLAUDE.local.md
+node_modules/
+build/
+*.wgt
+.DS_Store
