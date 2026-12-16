@@ -1,0 +1,347 @@
+// Ties the pieces together: catalogue, order of videos, player, menu, keys,
+// screen saver and sleep timer. createApp takes every part from outside, so it
+// runs the same on the TV and in the tests; boot() at the end builds the TV parts.
+(function (root) {
+  var APP_VERSION = '0.1.0';
+  var SERVICE_VERSION = '0.1.0';
+  var SERVICE_PORT = 18743;
+  var RETRY_MS = 10000;
+  var FAILURES_BEFORE_OFFLINE = 3;
+  var MINUTE = 60000;
+
+  function createApp(parts) {
+    var settings = parts.settings;
+    var tv = parts.tv;
+    var screen = parts.screen;
+    var relay = parts.relay;
+    var playlist = null;
+    var menu = null;
+    var serviceUp = false;
+    var failures = 0;
+    var offlineShown = false;
+    var hiddenNow = false;
+    var exiting = false;
+    var playToken = 0;
+    var cancelRetry = null;
+    var cancelClock = null;
+    var cancelSleep = null;
+    var sleepDeadline = null;
+
+    var player = parts.makePlayer({ started: started, ended: ended, failed: failed });
+
+    function say(key) { return parts.text(settings.get('language'), key); }
+
+    function cancel(which) {
+      if (which) which();
+      return null;
+    }
+
+    // ── Videos ──
+
+    function wantsUhd() {
+      return settings.get('quality') === 'auto' && serviceUp && !!tv.isUhd();
+    }
+
+    function address(video, uhd) {
+      return relay.urlFor(uhd ? video.uhd : video.hd);
+    }
+
+    function show(video) {
+      var token = ++playToken;
+      relay.ensure(function (up) {
+        if (token !== playToken || exiting || hiddenNow) return;
+        serviceUp = up;
+        var uhd = wantsUhd();
+        player.play(address(video, uhd), { uhd: uhd });
+      });
+    }
+
+    function prepareNext() {
+      var token = playToken;
+      var video = playlist.peekNext();
+      relay.ensure(function (up) {
+        if (token !== playToken || exiting || hiddenNow) return;
+        serviceUp = up;
+        var uhd = wantsUhd();
+        player.prepare(address(video, uhd), { uhd: uhd });
+      });
+    }
+
+    function started() {
+      failures = 0;
+      cancelRetry = cancel(cancelRetry);
+      if (offlineShown) {
+        offlineShown = false;
+        screen.offline(null);
+      }
+      screen.splash(false);
+      tv.screenSaver(false);
+      var video = playlist.current();
+      if (settings.get('place') && !(menu && menu.isOpen())) screen.place(video[settings.get('language')] || video.en);
+      prepareNext();
+    }
+
+    function ended() { show(playlist.next()); }
+
+    function failed() {
+      failures++;
+      if (failures < FAILURES_BEFORE_OFFLINE) {
+        show(playlist.next());
+        return;
+      }
+      goOffline(function () { show(playlist.current()); });
+    }
+
+    function goOffline(retry) {
+      player.stop();
+      screen.place(null);
+      tv.screenSaver(true);
+      offlineShown = true;
+      screen.offline(say('offline'));
+      cancelRetry = cancel(cancelRetry);
+      cancelRetry = tv.wait(RETRY_MS, function () {
+        cancelRetry = null;
+        retry();
+      });
+    }
+
+    // ── Catalogue ──
+
+    function begin(catalog) {
+      playlist = parts.createPlaylist(catalog, settings, parts.random);
+      menu = parts.createMenu(settings, catalog, {
+        appVersion: parts.appVersion,
+        serviceVersion: function () { return serviceUp ? parts.serviceVersion : null; },
+        qualityInUse: function () { return wantsUhd() ? 'uhd' : 'hd'; },
+        wait: tv.wait
+      }, chosen);
+      show(playlist.current());
+    }
+
+    function loadCatalog() {
+      parts.catalogStore.refresh(function (error, catalog) {
+        if (exiting || playlist) return;
+        if (catalog) begin(catalog);
+        else goOffline(loadCatalog);
+      });
+    }
+
+    // ── Menu and keys ──
+
+    function drawMenu() { screen.menu(menu && menu.isOpen() ? menu.view() : null); }
+
+    function chosen(what) {
+      if (what === 'next') show(playlist.next());
+      else if (what === 'hide') show(playlist.hideCurrent());
+      else if (what === 'showHidden') playlist.showHidden();
+      else if (what === 'filter') { playlist.refilter(); if (!offlineShown) prepareNext(); }
+      else if (what === 'quality') { if (!offlineShown) prepareNext(); }
+      else if (what === 'sleep') armSleep();
+      else if (what === 'display') drawClock();
+      else if (what === 'exit') leave();
+      drawMenu();
+    }
+
+    function key(code) {
+      if (exiting) return true;
+      var action = parts.keyAction(code, !!(menu && menu.isOpen()));
+      if (action === null) return false;
+      if (!playlist) {
+        if (action === 'exit') leave();
+        return true;
+      }
+      if (action === 'menu') {
+        menu.open();
+        screen.place(null);
+      } else if (action === 'next') {
+        show(playlist.next());
+      } else if (action === 'previous') {
+        show(playlist.previous());
+      } else if (action === 'exit') {
+        leave();
+        return true;
+      } else if (action !== 'ignore') {
+        menu.press(action);
+      }
+      drawMenu();
+      return true;
+    }
+
+    // ── Clock and sleep timer ──
+
+    function drawClock() {
+      cancelClock = cancel(cancelClock);
+      if (!settings.get('clock')) { screen.clock(null); return; }
+      var now = tv.now();
+      screen.clock(parts.clockText(new Date(now), settings.get('language')));
+      cancelClock = tv.wait(MINUTE - now % MINUTE, drawClock);
+    }
+
+    function armSleep() {
+      cancelSleep = cancel(cancelSleep);
+      var minutes = settings.get('sleep');
+      sleepDeadline = minutes ? tv.now() + minutes * MINUTE : null;
+      if (sleepDeadline) cancelSleep = tv.wait(minutes * MINUTE, leave);
+    }
+
+    // ── Leaving ──
+
+    function leave() {
+      if (exiting) return;
+      exiting = true;
+      cancelRetry = cancel(cancelRetry);
+      cancelClock = cancel(cancelClock);
+      cancelSleep = cancel(cancelSleep);
+      if (menu) menu.close();
+      player.stop();
+      tv.screenSaver(true);
+      tv.exit();
+    }
+
+    return {
+      start: function () {
+        drawClock();
+        armSleep();
+        var cached = parts.catalogStore.cached();
+        if (cached) {
+          begin(cached);
+          parts.catalogStore.refresh(function () {});
+        } else {
+          loadCatalog();
+        }
+      },
+      key: key,
+      hidden: function () {
+        if (exiting) return;
+        hiddenNow = true;
+        playToken++;
+        cancelRetry = cancel(cancelRetry);
+        if (menu) menu.close();
+        screen.menu(null);
+        screen.place(null);
+        player.stop();
+        tv.screenSaver(true);
+      },
+      visible: function () {
+        if (exiting || !hiddenNow) return;
+        hiddenNow = false;
+        if (sleepDeadline !== null && tv.now() >= sleepDeadline) { leave(); return; }
+        drawClock();
+        if (playlist) show(playlist.current());
+        else loadCatalog();
+      }
+    };
+  }
+
+  // ── On the TV ──
+
+  function boot() {
+    var HD = root;
+    function quietly(run) { try { return run(); } catch (e) { return undefined; } }
+    function wait(ms, fn) {
+      var id = setTimeout(fn, ms);
+      return function () { clearTimeout(id); };
+    }
+    function request(method, url, done, timeoutMs) {
+      var xhr = new XMLHttpRequest();
+      var answered = false;
+      function answer(status, body) { if (!answered) { answered = true; done(status, body); } }
+      xhr.onload = function () { answer(xhr.status, xhr.responseText); };
+      xhr.onerror = xhr.ontimeout = xhr.onabort = function () { answer(0, ''); };
+      xhr.open(method, url, true);
+      xhr.timeout = timeoutMs || 1000;
+      xhr.send();
+    }
+    var webapis = window.webapis || {};
+    var base = 'http://127.0.0.1:' + SERVICE_PORT;
+    var storage = quietly(function () { return window.localStorage; }) ||
+      { getItem: function () { return null; }, setItem: function () {} };
+
+    var relay = HD.createRelayClient({
+      port: SERVICE_PORT, name: 'highdrift', version: SERVICE_VERSION, serviceId: 'HghDrift01.Relay',
+      now: function () { return Date.now(); },
+      wait: function (ms, fn) { setTimeout(fn, ms); },
+      request: request,
+      // Tizen 10 starts a service through the Service class of wrt:service.
+      launchNew: window.wrtService && window.wrtService.Service ? function (id) {
+        var started = new window.wrtService.Service(id).start();
+        if (started && started.then) started.then(null, function () {});
+      } : null,
+      launchOld: function (id) {
+        tizen.application.launchAppControl(
+          new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), id,
+          function () {}, function () {});
+      }
+    });
+
+    var catalogStore = HD.createCatalogStore(storage, function (done) {
+      relay.ensure(function (up) {
+        if (!up) { done(new Error('no relay')); return; }
+        request('GET', base + '/catalog', function (status, body) {
+          if (status !== 200) { done(new Error('catalogue ' + status)); return; }
+          var catalog = null;
+          try { catalog = JSON.parse(body); } catch (e) { done(e); return; }
+          done(null, catalog);
+        }, 30000);
+      });
+    });
+
+    var screen = HD.createScreen(document);
+    var samsung = HD.samsungTv(webapis, document, document.getElementById('players'), screen.shade, wait);
+    var language = quietly(function () { return navigator.language; }) || '';
+
+    var app = createApp({
+      appVersion: APP_VERSION,
+      serviceVersion: SERVICE_VERSION,
+      settings: HD.createSettings(storage, language),
+      catalogStore: catalogStore,
+      relay: relay,
+      makePlayer: function (events) { return HD.createPlayer(samsung, events); },
+      screen: screen,
+      tv: {
+        screenSaver: function (on) {
+          quietly(function () {
+            var states = webapis.appcommon.AppCommonScreenSaverState;
+            webapis.appcommon.setScreenSaver(on ? states.SCREEN_SAVER_ON : states.SCREEN_SAVER_OFF,
+              function () {}, function () {});
+          });
+        },
+        isUhd: function () { return quietly(function () { return webapis.productinfo.isUdPanelSupported(); }) === true; },
+        exit: function () { quietly(function () { tizen.application.getCurrentApplication().exit(); }); },
+        now: function () { return Date.now(); },
+        wait: wait
+      },
+      createPlaylist: HD.createPlaylist,
+      createMenu: HD.createMenu,
+      keyAction: HD.keyAction,
+      text: HD.text,
+      clockText: HD.clockText,
+      random: Math.random
+    });
+
+    // Every key the TV offers comes here, except the ones the TV keeps.
+    quietly(function () {
+      var kept = ['VolumeUp', 'VolumeDown', 'VolumeMute', 'Exit'];
+      tizen.tvinputdevice.getSupportedKeys().forEach(function (key) {
+        if (kept.indexOf(key.name) < 0) quietly(function () { tizen.tvinputdevice.registerKey(key.name); });
+      });
+    });
+    document.addEventListener('keydown', function (event) {
+      if (app.key(event.keyCode)) event.preventDefault();
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) app.hidden();
+      else app.visible();
+    });
+    app.start();
+  }
+
+  root.APP_VERSION = APP_VERSION;
+  root.SERVICE_VERSION = SERVICE_VERSION;
+  root.SERVICE_PORT = SERVICE_PORT;
+  root.createApp = createApp;
+  root.boot = boot;
+  if (typeof window !== 'undefined' && typeof module === 'undefined') {
+    window.addEventListener('load', boot);
+  }
+})(typeof module !== 'undefined' ? module.exports : (window.HD = window.HD || {}));
