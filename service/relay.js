@@ -7,6 +7,7 @@
 // Tizen 5.0 runs this on Node 4: ES5 only.
 var http = require('http');
 var https = require('https');
+var catalog = require('./catalog');
 
 var NAME = 'highdrift';
 var VERSION = '0.1.0';
@@ -18,6 +19,9 @@ var ANSWER_TIMEOUT_MS = 15000;
 var HEAD_BYTES = 64;
 var MAX_INDEX_BYTES = 4 * 1024 * 1024;
 var MOVIES_KEPT = 4;
+var CATALOG_PATH = '/Aerials/resources-16.tar';
+var CATALOG_KEPT_MS = 12 * 3600 * 1000;
+var MAX_CATALOG_BYTES = 16 * 1024 * 1024;
 
 // https://www.apple.com/certificateauthority/ - Apple Root CA, G2 and G3
 var APPLE_ROOTS = [
@@ -173,6 +177,9 @@ function createRelay(options) {
   var server = null;
   var sockets = [];
   var movies = [];
+  var now = choose(options.now, function () { return Date.now(); });
+  var kept = null;
+  var catalogWaiting = null;
 
   function ask(path, method, range, onAnswer, onError) {
     var headers = { 'accept-encoding': 'identity' };
@@ -349,6 +356,53 @@ function createRelay(options) {
     });
   }
 
+  // ── Catalogue ──
+  //
+  // Old TVs cannot open Apple's https either, so the app asks here. The answer is
+  // the clean list from catalog.js as JSON, kept for a while.
+
+  function fetchCatalog(done) {
+    var finished = false;
+    function finish(json) {
+      if (!finished) done(json);
+      finished = true;
+    }
+    var upstream = ask(CATALOG_PATH, 'GET', null, function (answer) {
+      if (answer.statusCode !== 200) { answer.resume(); finish(null); return; }
+      var chunks = [];
+      var size = 0;
+      answer.on('data', function (chunk) {
+        size += chunk.length;
+        if (size > MAX_CATALOG_BYTES) { upstream.abort(); finish(null); return; }
+        chunks.push(chunk);
+      });
+      answer.on('end', function () {
+        try { finish(JSON.stringify(catalog.parseCatalog(Buffer.concat(chunks)))); } catch (e) { finish(null); }
+      });
+      answer.on('aborted', function () { finish(null); });
+      answer.on('error', function () {});
+    }, function () { finish(null); });
+  }
+
+  function serveCatalog(res) {
+    function answer(json) {
+      if (!json) { refuse(res, 502); return; }
+      res.writeHead(200, {
+        'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store'
+      });
+      res.end(json);
+    }
+    if (kept && now() - kept.at < CATALOG_KEPT_MS) { answer(kept.json); return; }
+    if (catalogWaiting) { catalogWaiting.push(answer); return; }
+    catalogWaiting = [answer];
+    fetchCatalog(function (json) {
+      if (json) kept = { json: json, at: now() };
+      var waiting = catalogWaiting;
+      catalogWaiting = null;
+      waiting.forEach(function (each) { each(json); });
+    });
+  }
+
   function handle(req, res) {
     if (req.method === 'POST' && req.url === '/stop') {
       res.on('finish', function () { stop(exit); });
@@ -361,6 +415,7 @@ function createRelay(options) {
       });
       return res.end(JSON.stringify({ name: NAME, version: VERSION }));
     }
+    if (req.method === 'GET' && req.url.split('?')[0] === '/catalog') return serveCatalog(res);
     if (!VIDEO_PATH.test(req.url)) return refuse(res, 404);
     relay(req, res);
   }
