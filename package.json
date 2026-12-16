@@ -1,0 +1,9 @@
+{
+  "name": "highdrift",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "tools/test.sh && tools/es5.sh",
+    "test:node4": "tools/node4.sh"
+  }
+}
