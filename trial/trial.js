@@ -16,6 +16,7 @@
   var WATCH_MS = 12000;
   var PREPARE_AFTER_MS = 3000;
   var LONG_WAIT_MS = 510000;
+  var LATE_CLOSE_MS = 1000;
 
   var stage = document.getElementById('stage');
   var lines = [];
@@ -150,7 +151,9 @@
   // Technique 1 plus one Samsung setting, on every player prepared behind another.
   function quietStorePlayer(quality, progress) { return storePlayer(quality, progress, run.now !== null); }
 
+  // late: the old player stays open for a while under the one that has just started.
   var TECHNIQUES = [
+    { name: '7 like 6, old one closed late', make: quietStorePlayer, waits: true, late: true },
     { name: '6 two AVPlay, PREBUFFER_MODE 0', make: quietStorePlayer, waits: true },
     { name: '5 two AVPlay, fast change', make: storePlayer, fast: true },
     { name: '1 two AVPlay players', make: storePlayer, waits: true },
@@ -175,7 +178,7 @@
     if (!old) return;
     run = null;
     old.timers.forEach(clearTimeout);
-    [old.now, old.next].forEach(function (slot) {
+    [old.now, old.next, old.leaving].forEach(function (slot) {
       if (slot) attempt('close', function () { slot.player.close(); });
     });
     closeSingle();
@@ -228,14 +231,17 @@
     slot.onFirst = function () {
       var gap = old ? ', ' + (Date.now() - old.lastProgress) + ' ms since the old one moved' : '';
       log('playing ' + (Date.now() - asked) + ' ms after asking' + gap);
-      if (old) attempt('close old', function () { old.player.close(); });
+      if (old && TECHNIQUES[technique].late) {
+        run.leaving = old;
+        later(LATE_CLOSE_MS, function () { run.leaving = null; old.player.close(); log('old one closed'); });
+      } else if (old) attempt('close old', function () { old.player.close(); });
       then();
     };
     slot.player.start();
   }
 
   function begin(after) {
-    run = { timers: [], count: 0, now: null, next: null };
+    run = { timers: [], count: 0, now: null, next: null, leaving: null };
     var mine = run;
     heading();
     log('--- ' + TECHNIQUES[technique].name + ', ' + quality);
