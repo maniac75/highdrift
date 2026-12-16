@@ -15,6 +15,7 @@ Five changes per run. "Prepared" is the time to get the next video ready; "asked
 | 3. One AVPlay, last frame held | 4K | does not apply | 3123-4255 ms (changes 2-5) | Frozen, no black. Judged "a couple of seconds" by eye; the log says 3602-4734 ms without progress |
 | 3. One AVPlay, last frame held | 1080 | not run | not run | |
 | 5. Two AVPlay players, fast change | 4K | 596-865 ms (changes 2-5) | 2010-3516 ms | A short black and a short freeze |
+| 7. Two AVPlay players, `PREBUFFER_MODE` 0 on the one prepared behind, old one closed late | 4K | 242-315 ms | 925-945 ms (changes 4-5) | No freeze, a short black |
 
 With techniques 1 and 2 the old video stops advancing at about the moment the next one starts preparing. This TV did not keep two videos going at once, so the next video cannot be prepared minutes ahead. The 9 s come from the trial's own wait before each change.
 
@@ -22,7 +23,9 @@ Technique 3 has the shortest pause measured so far. The long wait does not apply
 
 Technique 5 was added to shorten the pause: two AVPlay players, the next one prepared at the change itself. The estimate was 1.1 to 1.8 s; it measured 2841-4322 ms and showed black. A player that has just been prepared takes 2 to 3.5 s to move, against 0.5 s after waiting 8 s.
 
-Chosen for this TV by the owner: technique 3, the only one without black and with a short pause.
+Technique 7 came later: the setting removes the 9 s freeze here too. Whether it replaces technique 3 is for the owner to decide.
+
+Chosen for this TV by the owner, before technique 7 was tried: technique 3, the only one without black and with a short pause.
 
 Stopping and restarting the relay works: it answered the stop with 200, was gone 1.5 s later, and was back 641 ms after being launched again.
 
@@ -48,4 +51,4 @@ The log of technique 1 looks perfect, 35 to 304 ms since the old video moved, an
 
 Technique 6 is the best so far on this TV: the setting removes the freeze of technique 1. The new video takes about 0.3 s to start after it is asked, which fits the length of the blink. Closing the old player 1 s later (technique 7) does not remove it, so technique 6 is enough. If technique 6 is chosen, the long wait applies again. Technique 3 is the fallback, and prepares nothing ahead.
 
-Not checked yet: the relay restart, the screen saver, and technique 6 on Tizen 5.0.
+Not checked yet: the relay restart and the screen saver.
