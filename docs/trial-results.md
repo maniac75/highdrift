@@ -23,7 +23,7 @@ Technique 3 has the shortest pause measured so far. The long wait does not apply
 
 Technique 5 was added to shorten the pause: two AVPlay players, the next one prepared at the change itself. The estimate was 1.1 to 1.8 s; it measured 2841-4322 ms and showed black. A player that has just been prepared takes 2 to 3.5 s to move, against 0.5 s after waiting 8 s.
 
-Technique 7 came later: the setting removes the 9 s freeze here too. The owner chose it for both TVs, with a short dimming around the change. Technique 3 stays as the fallback. The long wait is still to be checked on both.
+Technique 7 came later: the setting removes the 9 s freeze here too. The owner chose it for both TVs, with a short dimming around the change. Technique 3 stays as the fallback. The long wait passed on both.
 
 Chosen for this TV by the owner, before technique 7 was tried: technique 3, the only one without black and with a short pause.
 
@@ -52,3 +52,14 @@ The log of technique 1 looks perfect, 35 to 304 ms since the old video moved, an
 Technique 6 is the best so far on this TV: the setting removes the freeze of technique 1. The new video takes about 0.3 s to start after it is asked, which fits the length of the blink. Closing the old player 1 s later (technique 7) does not remove it, so technique 6 is enough. If technique 6 is chosen, the long wait applies again. Technique 3 is the fallback, and prepares nothing ahead.
 
 Not checked yet: the relay restart and the screen saver.
+
+## Long wait, technique 7, 4K
+
+The next video waited prepared for more than 8 min 30 s and then started. The owner saw a short black and no freeze on both TVs.
+
+| TV | Asked | Watched after the change |
+|---|---|---|
+| Tizen 5.0 | 990 ms | about 12 s |
+| Tizen 10 | 264 ms | about 12 s |
+
+On Tizen 10 the TV's screen saver came up after 2 minutes, with the video paused by the test, although the trial had asked for it to be off and no error was logged. Whether it also comes up over a moving video is open, and has to be checked with the app.
