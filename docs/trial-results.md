@@ -36,4 +36,10 @@ Not run.
 
 The 4K panel is reported as true. `wrt:service` exists here and exports a `Service` class, not a `startService` function. With trial 0.1.1, which called `startService`, the relay did not start; `launchAppControl` reported "started" but the relay never answered. With 0.1.2, which uses `new Service(id).start()`, the relay is up.
 
-Not checked yet: the techniques, the long wait, the relay restart and the screen saver.
+| Technique | Quality | Prepared | Asked | On screen |
+|---|---|---|---|---|
+| 1. Two AVPlay players | 4K | 410-784 ms | 6-10 ms (changes 2-5) | A quick black and a very frozen picture |
+
+The log of that round looks perfect, 35 to 304 ms since the old video moved, and the screen did not. The playing time this TV reports keeps advancing without a moving picture, so here the log cannot judge a change: only the person watching can. When the freeze starts is not known yet.
+
+Not checked yet: techniques 2 and 3, the long wait, the relay restart and the screen saver.
