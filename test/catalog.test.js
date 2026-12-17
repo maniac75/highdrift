@@ -224,3 +224,13 @@ t('a storage that throws does not stop the refresh', function () {
   store.refresh(function (error, catalog) { answer = [error, catalog]; });
   assert.deepStrictEqual(answer, [null, good]);
 });
+
+t('a stored catalogue with a damaged video counts as none', function () {
+  var never = function () { throw new Error('not asked'); };
+  [null, 'text', {}, { id: 'X', uhd: 'u' }, { id: 7, uhd: 'u', hd: 'h' }].forEach(function (damaged) {
+    var stored = parseCatalog(archive());
+    stored.videos.push(damaged);
+    var storage = memoryStorage({ 'highdrift.catalog': JSON.stringify(stored) });
+    assert.strictEqual(createCatalogStore(storage, never).cached(), null, JSON.stringify(damaged));
+  });
+});

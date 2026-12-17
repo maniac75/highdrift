@@ -10,7 +10,7 @@ var https = require('https');
 var catalog = require('./catalog');
 
 var NAME = 'highdrift';
-var VERSION = '0.1.0';
+var VERSION = '0.1.1';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
@@ -181,6 +181,7 @@ function createRelay(options) {
   var server = null;
   var sockets = [];
   var movies = [];
+  var reading = {};
   var now = choose(options.now, function () { return Date.now(); });
   var kept = null;
   var catalogWaiting = null;
@@ -256,10 +257,15 @@ function createRelay(options) {
     for (var i = 0; i < movies.length; i++) {
       if (movies[i].path === path) { done(movies[i].movie); return; }
     }
+    // Requests that come while the index is being read wait for that one answer.
+    if (reading[path]) { reading[path].push(done); return; }
+    reading[path] = [done];
     function keep(movie) {
+      var waiting = reading[path];
+      delete reading[path];
       // The one playing and the one being prepared, with room for a skip.
       if (movie) movies = movies.concat({ path: path, movie: movie }).slice(-MOVIES_KEPT);
-      done(movie);
+      waiting.forEach(function (each) { each(movie); });
     }
     readMovie(path, function (movie) {
       if (movie === false) readMovie(path, keep);
@@ -419,6 +425,8 @@ function createRelay(options) {
 
   function handle(req, res) {
     if (req.method === 'POST' && req.url === '/stop') {
+      // A browser names the page a POST comes from. The app is no web page.
+      if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
       res.on('finish', function () { stop(exit); });
       return res.end();
     }

@@ -69,8 +69,8 @@ t('ready reports name and version', function (done) {
   withRelay({}, null, function (on) {
     call(on.port, 'GET', '/ready?1', {}, function (res, body) {
       assert.strictEqual(res.statusCode, 200);
-      assert.deepEqual(JSON.parse(body), { name: 'highdrift', version: '0.1.0' });
-      assert.strictEqual(service.VERSION, '0.1.0');
+      assert.deepEqual(JSON.parse(body), { name: 'highdrift', version: '0.1.1' });
+      assert.strictEqual(service.VERSION, '0.1.1');
       assert.strictEqual(res.headers['access-control-allow-origin'], '*');
       assert.strictEqual(res.headers['cache-control'], 'no-store');
       on.end(done);
@@ -295,5 +295,44 @@ t('refuses a server Apple did not sign', function (done) {
         relay.stop(done);
       });
     });
+  });
+});
+
+t('a web page cannot stop the service; the app, which is no web page, can', function (done) {
+  withRelay({}, null, function (on) {
+    call(on.port, 'POST', '/stop', { origin: 'https://example.com' }, function (web) {
+      assert.strictEqual(web.statusCode, 403);
+      call(on.port, 'GET', '/ready', {}, function (ready) {
+        assert.strictEqual(ready.statusCode, 200, 'still there');
+        assert.strictEqual(on.exits(), 0);
+        call(on.port, 'POST', '/stop', { origin: 'file://' }, function (app) {
+          assert.strictEqual(app.statusCode, 200);
+          setTimeout(function () {
+            assert.strictEqual(on.exits(), 1);
+            on.apple.close();
+            done();
+          }, 100);
+        });
+      });
+    });
+  });
+});
+
+t('two requests for the same video at once read its index once', function (done) {
+  var film = movie(4000);
+  var files = {};
+  files[PATH] = film.apple;
+  withRelay(files, null, function (on) {
+    var left = 2;
+    function check(res, body) {
+      assert.strictEqual(res.statusCode, 200);
+      assert(body.equals(film.played));
+      if (--left) return;
+      var heads = on.apple.requests.filter(function (request) { return request.range === 'bytes=0-63'; });
+      assert.strictEqual(heads.length, 1);
+      on.end(done);
+    }
+    call(on.port, 'GET', PATH, {}, check);
+    call(on.port, 'GET', PATH, {}, check);
   });
 });

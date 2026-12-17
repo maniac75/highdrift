@@ -1,5 +1,6 @@
 // The order of the videos: shuffled, with no repeats until every video of the
-// chosen categories was seen, even across uses. The arrows walk the history.
+// chosen categories was seen, even across uses. Seen means shown: a video only
+// passed over gets its turn at the end of the round. The arrows walk the history.
 (function (root) {
   var HISTORY_KEPT = 100;
 
@@ -15,6 +16,7 @@
     var history = [];
     var at = -1;
     var upcoming = null;
+    var passed = {};
 
     // The videos that may come next. If hiding emptied the chosen categories,
     // the other visible ones, and if everything is hidden, all of them.
@@ -31,20 +33,25 @@
 
     function pick() {
       var list = pool();
+      var last = current();
       var seen = lookup(settings.get('seen'));
-      var fresh = list.filter(function (video) { return !seen[video.id]; });
+      var unseen = list.filter(function (video) { return !seen[video.id] && video !== last; });
+      var fresh = unseen.filter(function (video) { return !passed[video.id]; });
+      if (!fresh.length) {
+        passed = {};
+        fresh = unseen;
+      }
       if (!fresh.length) {
         var inList = lookup(list.map(function (video) { return video.id; }));
         settings.set('seen', settings.get('seen').filter(function (id) { return !inList[id]; }));
-        var last = current();
         fresh = list.length > 1 ? list.filter(function (video) { return video !== last; }) : list;
       }
       return fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))];
     }
 
-    function markSeen(video) {
+    function shown() {
       var seen = settings.get('seen');
-      if (seen.indexOf(video.id) < 0) settings.set('seen', seen.concat(video.id));
+      if (seen.indexOf(current().id) < 0) settings.set('seen', seen.concat(current().id));
     }
 
     function stillAllowed(video) { return pool().indexOf(video) >= 0; }
@@ -56,17 +63,21 @@
       history.push(video);
       if (history.length > HISTORY_KEPT) history.shift();
       at = history.length - 1;
-      markSeen(video);
+      passed[video.id] = true;
       return video;
     }
 
     var known = lookup(videos.map(function (video) { return video.id; }));
     settings.set('seen', settings.get('seen').filter(function (id) { return known[id]; }));
+    var offered = lookup((catalog.categories || []).map(function (category) { return category.id; }));
+    settings.set('categories', settings.get('categories').filter(function (id) { return offered[id]; }));
     next();
 
     return {
       current: current,
       next: next,
+      // The current video reached the screen.
+      shown: shown,
       peekNext: function () {
         if (at < history.length - 1) return history[at + 1];
         if (!upcoming || !stillAllowed(upcoming)) upcoming = pick();

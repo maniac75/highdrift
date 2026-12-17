@@ -2,11 +2,12 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '0.1.0';
-  var SERVICE_VERSION = '0.1.0';
+  var APP_VERSION = '0.1.1';
+  var SERVICE_VERSION = '0.1.1';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
   var FAILURES_BEFORE_OFFLINE = 3;
+  var PREPARE_AFTER_MS = 600;
   var MINUTE = 60000;
 
   function createApp(parts) {
@@ -23,6 +24,7 @@
     var exiting = false;
     var playToken = 0;
     var cancelRetry = null;
+    var cancelPrepare = null;
     var cancelClock = null;
     var cancelSleep = null;
     var sleepDeadline = null;
@@ -69,8 +71,19 @@
       });
     }
 
+    // Choices in the menu come in quick taps; only the last one is worth preparing.
+    function prepareSoon() {
+      var token = playToken;
+      cancelPrepare = cancel(cancelPrepare);
+      cancelPrepare = tv.wait(PREPARE_AFTER_MS, function () {
+        cancelPrepare = null;
+        if (token === playToken && !offlineShown) prepareNext();
+      });
+    }
+
     function started() {
       failures = 0;
+      playlist.shown();
       cancelRetry = cancel(cancelRetry);
       if (offlineShown) {
         offlineShown = false;
@@ -136,8 +149,8 @@
       if (what === 'next') show(playlist.next());
       else if (what === 'hide') show(playlist.hideCurrent());
       else if (what === 'showHidden') playlist.showHidden();
-      else if (what === 'filter') { playlist.refilter(); if (!offlineShown) prepareNext(); }
-      else if (what === 'quality') { if (!offlineShown) prepareNext(); }
+      else if (what === 'filter') { playlist.refilter(); prepareSoon(); }
+      else if (what === 'quality') prepareSoon();
       else if (what === 'sleep') armSleep();
       else if (what === 'display') drawClock();
       else if (what === 'exit') leave();
@@ -158,7 +171,9 @@
       } else if (action === 'next') {
         show(playlist.next());
       } else if (action === 'previous') {
-        show(playlist.previous());
+        var leaving = playlist.current();
+        var before = playlist.previous();
+        if (before !== leaving) show(before);
       } else if (action === 'exit') {
         leave();
         return true;
@@ -199,6 +214,7 @@
       if (exiting) return;
       exiting = true;
       cancelRetry = cancel(cancelRetry);
+      cancelPrepare = cancel(cancelPrepare);
       cancelClock = cancel(cancelClock);
       cancelSleep = cancel(cancelSleep);
       if (menu) menu.close();

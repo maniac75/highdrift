@@ -34,7 +34,11 @@ function ids(list) { return list.map(function (video) { return video.id; }); }
 
 function take(playlist, count) {
   var taken = [playlist.current()];
-  for (var i = 1; i < count; i++) taken.push(playlist.next());
+  playlist.shown();
+  for (var i = 1; i < count; i++) {
+    taken.push(playlist.next());
+    playlist.shown();
+  }
   return ids(taken);
 }
 
@@ -160,4 +164,31 @@ t('seen ids no longer in the catalogue are forgotten', function () {
   settings.set('seen', ['GONE1', 'GONE2', 'A1']);
   createPlaylist(catalog(), settings, seeded(43));
   assert.ok(settings.get('seen').indexOf('GONE1') < 0);
+});
+
+t('a video passed over without being shown is not seen, and still gets its turn', function () {
+  for (var seed = 1; seed < 40; seed++) {
+    var settings = createSettings(memoryStorage(), 'en');
+    var playlist = createPlaylist(catalog(), settings, seeded(seed));
+    playlist.shown();
+    var first = playlist.current().id;
+    var skipped = [playlist.next().id, playlist.next().id];
+    var rest = [];
+    for (var i = 0; i < 3; i++) { rest.push(playlist.next().id); playlist.shown(); }
+    assert.deepStrictEqual(settings.get('seen').sort(), [first].concat(rest).sort(), 'seed ' + seed);
+    assert.strictEqual([first].concat(skipped, rest).sort().join(), 'A1,A2,A3,B1,B2,B3', 'the new ones come first');
+    var later = [];
+    for (var k = 0; k < 2; k++) { later.push(playlist.next().id); playlist.shown(); }
+    assert.deepStrictEqual(later.sort(), skipped.sort(), 'then the ones passed over');
+  }
+});
+
+t('chosen categories no longer in the catalogue are forgotten', function () {
+  var settings = createSettings(memoryStorage(), 'en');
+  settings.set('categories', ['GONE', 'B']);
+  createPlaylist(catalog(), settings, seeded(47));
+  assert.deepStrictEqual(settings.get('categories'), ['B']);
+  settings.set('categories', ['GONE']);
+  createPlaylist(catalog(), settings, seeded(47));
+  assert.deepStrictEqual(settings.get('categories'), [], 'none left means all');
 });

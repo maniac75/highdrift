@@ -406,3 +406,60 @@ t('the clock reads the hour from the TV, whose time zone is right, not from the 
   w.starts();
   assert.strictEqual(w.screen.clock, '21:37');
 });
+
+t('the left arrow on the first video leaves it playing', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  var place = w.screen.place;
+  assert.strictEqual(w.app.key(LEFT), true);
+  assert.strictEqual(w.plays.length, 1, 'not opened again');
+  assert.strictEqual(w.screen.place, place, 'its name stays');
+});
+
+t('holding the right arrow marks as seen only what was shown', function () {
+  var w = world();
+  w.app.start();
+  assert.strictEqual(w.settings.get('seen').length, 0, 'nothing shown yet');
+  w.starts();
+  assert.strictEqual(w.settings.get('seen').length, 1);
+  w.app.key(RIGHT);
+  w.app.key(RIGHT);
+  w.app.key(RIGHT);
+  assert.strictEqual(w.settings.get('seen').length, 1);
+  w.starts();
+  assert.strictEqual(w.settings.get('seen').length, 2);
+});
+
+t('quick changes of quality prepare the next video once, with the last choice', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  var before = w.prepares.length;
+  w.app.key(OK);
+  for (var i = 0; i < 3; i++) w.app.key(DOWN);
+  w.app.key(OK);
+  w.advance(200);
+  w.app.key(OK);
+  w.advance(200);
+  w.app.key(OK);
+  assert.strictEqual(w.prepares.length, before, 'waits for the taps to end');
+  w.advance(1000);
+  assert.strictEqual(w.prepares.length, before + 1);
+  assert.strictEqual(w.prepares[before].uhd, false, 'HD, the last choice');
+});
+
+t('a change of video or leaving drops the preparation that was waiting', function () {
+  [function (w) { w.app.key(BACK); w.app.key(RIGHT); }, function (w) { w.app.hidden(); }].forEach(function (act) {
+    var w = world();
+    w.app.start();
+    w.starts();
+    w.app.key(OK);
+    for (var i = 0; i < 3; i++) w.app.key(DOWN);
+    w.app.key(OK);
+    act(w);
+    var before = w.prepares.length;
+    w.advance(5000);
+    assert.strictEqual(w.prepares.length, before);
+  });
+});

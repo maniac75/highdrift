@@ -4,8 +4,13 @@
   var KEY = 'highdrift.catalog';
   var FORMAT = 1;
 
+  function playable(video) {
+    return !!video && ['id', 'uhd', 'hd'].every(function (key) { return typeof video[key] === 'string'; });
+  }
+
   function usable(catalog) {
     return !!catalog && catalog.format === FORMAT && catalog.videos instanceof Array && catalog.videos.length > 0 &&
+      catalog.videos.every(playable) &&
       (catalog.categories === undefined || catalog.categories instanceof Array);
   }
 
