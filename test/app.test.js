@@ -387,3 +387,13 @@ t('the app expects the relay version it ships with', function () {
   assert.strictEqual(app.SERVICE_VERSION, relayService.VERSION);
   assert.strictEqual(app.SERVICE_PORT, relayService.PORT);
 });
+
+t('the place name leaves as soon as the change to another video begins', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  assert.ok(w.screen.place, 'shown for the first video');
+  w.app.key(RIGHT);
+  w.advance(1);
+  assert.strictEqual(w.screen.place, null, 'gone before the shade comes down');
+});

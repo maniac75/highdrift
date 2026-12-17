@@ -48,6 +48,8 @@
 
     function show(video) {
       var token = ++playToken;
+      // The name belongs to the video that is leaving: it goes with it.
+      screen.place(null);
       relay.ensure(function (up) {
         if (token !== playToken || exiting || hiddenNow) return;
         serviceUp = up;
