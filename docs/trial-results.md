@@ -1,5 +1,7 @@
 # Transition trial: results
 
+The trial app has been removed from the repository; these notes keep what it measured.
+
 Five changes per run. "Prepared" is the time to get the next video ready; "asked" is from asking it to play to its first progress. What the screen showed was judged by eye, by a person in front of the TV.
 
 ## Tizen 5.0 (2019, 4K panel), 2026-12-16
@@ -30,10 +32,6 @@ Chosen for this TV by the owner, before technique 7 was tried: technique 3, the 
 Stopping and restarting the relay works: it answered the stop with 200, was gone 1.5 s later, and was back 641 ms after being launched again.
 
 Not checked yet: the screen saver coming back, removing the trial app.
-
-## Tizen 10
-
-Not run.
 
 ## Tizen 10
 
