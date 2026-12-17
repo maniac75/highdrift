@@ -2,7 +2,7 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '0.2.0';
+  var APP_VERSION = '0.2.1';
   var SERVICE_VERSION = '0.2.0';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
@@ -124,7 +124,10 @@
     }
 
     // A video already on its way out may still reach its end: that is not another change.
-    function ended() { if (startedAt !== null) show(playlist.next()); }
+    function ended() {
+      if (startedAt === null) return;
+      show(settings.get('repeat') ? playlist.current() : playlist.next());
+    }
 
     function leaveVideo() {
       startedAt = null;
@@ -135,7 +138,7 @@
     function armLength(atLeast) {
       var minutes = settings.get('length');
       cancelLength = cancel(cancelLength);
-      if (!minutes || startedAt === null) return;
+      if (!minutes || startedAt === null || settings.get('repeat')) return;
       cancelLength = tv.wait(Math.max(atLeast, startedAt + minutes * MINUTE - tv.now()), function () {
         cancelLength = null;
         show(playlist.next());
@@ -216,19 +219,11 @@
 
     function drawMenu() { screen.menu(menu && menu.isOpen() ? menu.view() : null); }
 
-    function hide() {
-      var coming = playlist.current();
-      var video = playlist.hide(onScreen || coming);
-      if (video !== coming) show(video);
-    }
-
     function chosen(what) {
       if (what === 'next') show(playlist.next());
-      else if (what === 'hide') hide();
-      else if (what === 'showHidden') playlist.showHidden();
       else if (what === 'filter') { playlist.refilter(); prepareSoon(); }
       else if (what === 'quality') prepareSoon();
-      else if (what === 'length') armLength(LENGTH_SETTLE_MS);
+      else if (what === 'length' || what === 'repeat') armLength(LENGTH_SETTLE_MS);
       else if (what === 'sleep') armSleep();
       else if (what === 'music') changeMusic();
       else if (what === 'display') {

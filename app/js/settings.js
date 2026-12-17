@@ -28,8 +28,9 @@
       language: { valid: oneOf(LANGUAGES), fallback: language },
       length: { valid: oneOf([0, 1, 2, 3, 5, 10]), fallback: 0 },
       sleep: { valid: oneOf([0, 30, 60, 120]), fallback: 0 },
+      // Starts off every time: it is for the video on screen, not for the next visit.
+      repeat: { valid: isBoolean, fallback: false, fresh: true },
       music: { valid: oneOf(STATIONS.map(function (station) { return station.id; })), fallback: 'off' },
-      hidden: { list: true, fallback: [] },
       seen: { list: true, fallback: [] }
     };
     var values = {};
@@ -43,7 +44,9 @@
     var stored = null;
     try { stored = JSON.parse(storage.getItem(KEY)); } catch (e) {}
     if (!stored || typeof stored !== 'object' || stored instanceof Array) stored = {};
-    Object.keys(rules).forEach(function (key) { values[key] = clean(key, stored[key]); });
+    Object.keys(rules).forEach(function (key) {
+      values[key] = rules[key].fresh ? rules[key].fallback : clean(key, stored[key]);
+    });
 
     function copy(value) { return value instanceof Array ? value.slice() : value; }
 

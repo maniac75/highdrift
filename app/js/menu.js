@@ -10,7 +10,7 @@
   var LANGUAGES = { en: 'English', es: 'Español', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano' };
 
   // info: { appVersion, serviceVersion(), qualityInUse(), wait(ms, fn) -> cancel }
-  // emit: 'next'|'hide'|'showHidden'|'filter'|'quality'|'length'|'sleep'|'music'|'display'|'exit'|'closed'
+  // emit: 'next'|'filter'|'quality'|'length'|'repeat'|'sleep'|'music'|'display'|'exit'|'closed'
   root.createMenu = function (settings, catalog, info, emit) {
     var open = false;
     var page = 'main';
@@ -44,20 +44,18 @@
     }
 
     function mainRows() {
-      var hidden = settings.get('hidden').length;
       var rows = [
         { id: 'next', label: say('next') },
-        { id: 'hide', label: say('hide') },
         { id: 'categories', label: say('categories'), value: '›' },
         { id: 'quality', label: say('quality'), value: say(settings.get('quality') === 'hd' ? 'qualityHd' : 'qualityAuto') },
         { id: 'clock', label: say('clock'), value: say(settings.get('clock') ? 'on' : 'off') },
         { id: 'place', label: say('place'), value: placeText(settings.get('place')) },
         { id: 'length', label: say('length'), value: lengthText(settings.get('length')) },
+        { id: 'repeat', label: say('repeat'), value: say(settings.get('repeat') ? 'on' : 'off') },
         { id: 'sleep', label: say('sleep'), value: sleepText(settings.get('sleep')) },
         { id: 'music', label: say('music'), value: musicText() },
         { id: 'language', label: say('language'), value: LANGUAGES[settings.get('language')] }
       ];
-      if (hidden) rows.push({ id: 'showHidden', label: say('showHidden') + ' (' + hidden + ')' });
       rows.push({ id: 'about', label: say('about') }, { id: 'exit', label: say('exit') });
       return rows;
     }
@@ -76,7 +74,9 @@
       return [
         { id: 'appVersion', label: say('appVersion'), value: info.appVersion },
         { id: 'serviceVersion', label: say('serviceVersion'), value: service || say('noService') },
-        { id: 'qualityInUse', label: say('qualityInUse'), value: info.qualityInUse() === 'uhd' ? '4K' : '1080p' }
+        { id: 'qualityInUse', label: say('qualityInUse'), value: info.qualityInUse() === 'uhd' ? '4K' : '1080p' },
+        { id: 'madeBy', label: say('madeBy'), value: 'maniac75' },
+        { id: 'website', label: say('website'), value: 'maniac75.com' }
       ];
     }
 
@@ -143,7 +143,7 @@
     }
 
     function chooseMain(id) {
-      if (id === 'next' || id === 'hide' || id === 'exit') {
+      if (id === 'next' || id === 'exit') {
         close();
         emit(id);
       } else if (id === 'categories' || id === 'about') {
@@ -163,14 +163,15 @@
       } else if (id === 'sleep') {
         settings.set('sleep', after(SLEEP, settings.get('sleep')));
         emit('sleep');
+      } else if (id === 'repeat') {
+        settings.set('repeat', !settings.get('repeat'));
+        emit('repeat');
       } else if (id === 'length') {
         settings.set('length', after(LENGTH, settings.get('length')));
         emit('length');
       } else if (id === 'language') {
         settings.set('language', after(Object.keys(LANGUAGES), settings.get('language')));
         emit('display');
-      } else if (id === 'showHidden') {
-        emit('showHidden');
       }
     }
 

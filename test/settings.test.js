@@ -21,8 +21,15 @@ t('defaults', function () {
   assert.strictEqual(settings.get('place'), true);
   assert.strictEqual(settings.get('language'), 'es');
   assert.strictEqual(settings.get('sleep'), 0);
-  assert.deepStrictEqual(settings.get('hidden'), []);
+  assert.strictEqual(settings.get('repeat'), false);
+  assert.throws(function () { settings.get('hidden'); }, /unknown setting/, 'hiding videos is gone');
   assert.deepStrictEqual(settings.get('seen'), []);
+});
+
+t('Repeat video starts off every time the app opens', function () {
+  var storage = memoryStorage();
+  createSettings(storage, 'es').set('repeat', true);
+  assert.strictEqual(createSettings(storage, 'es').get('repeat'), false);
 });
 
 t('the language starts as the TV one when the app has it, otherwise English', function () {
@@ -56,14 +63,14 @@ t('survives damaged storage', function () {
   settings = createSettings(memoryStorage({ 'highdrift.settings': '[1,2]' }), 'en');
   assert.strictEqual(settings.get('place'), true);
   settings = createSettings(memoryStorage({ 'highdrift.settings': 'null' }), 'en');
-  assert.deepStrictEqual(settings.get('hidden'), []);
+  assert.deepStrictEqual(settings.get('seen'), []);
 });
 
 t('an unknown value falls back to its default', function () {
   var stored = {};
   stored[KEY] = JSON.stringify({
     quality: '8k', clock: 'yes', place: 1, language: 'ja', sleep: 45,
-    categories: 'A', hidden: [1, 'B', null], seen: {}
+    categories: [1, 'B', null], seen: {}
   });
   var settings = createSettings(memoryStorage(stored), 'es');
   assert.strictEqual(settings.get('quality'), 'auto');
@@ -71,8 +78,7 @@ t('an unknown value falls back to its default', function () {
   assert.strictEqual(settings.get('place'), true);
   assert.strictEqual(settings.get('language'), 'es');
   assert.strictEqual(settings.get('sleep'), 0);
-  assert.deepStrictEqual(settings.get('categories'), []);
-  assert.deepStrictEqual(settings.get('hidden'), ['B'], 'only the texts survive');
+  assert.deepStrictEqual(settings.get('categories'), ['B'], 'only the texts survive');
   assert.deepStrictEqual(settings.get('seen'), []);
   settings.set('sleep', 7);
   assert.strictEqual(settings.get('sleep'), 0);
@@ -89,8 +95,8 @@ t('storage that throws does not break set', function () {
 
 t('a list handed out cannot change the settings', function () {
   var settings = createSettings(memoryStorage(), 'en');
-  settings.get('hidden').push('X');
-  assert.deepStrictEqual(settings.get('hidden'), []);
+  settings.get('seen').push('X');
+  assert.deepStrictEqual(settings.get('seen'), []);
 });
 
 t('music is off by default and remembers only stations of the list', function () {

@@ -18,15 +18,12 @@
     var upcoming = null;
     var passed = {};
 
-    // The videos that may come next. If hiding emptied the chosen categories,
-    // the other visible ones, and if everything is hidden, all of them.
+    // The videos that may come next: those of the chosen categories, or all of
+    // them if none is chosen or the chosen ones have no videos.
     function pool() {
-      var hidden = lookup(settings.get('hidden'));
       var chosen = settings.get('categories');
-      var visible = videos.filter(function (video) { return !hidden[video.id]; });
-      var inChosen = chosen.length ? visible.filter(function (video) { return chosen.indexOf(video.category) >= 0; }) : visible;
-      if (inChosen.length) return inChosen;
-      return visible.length ? visible : videos;
+      var inChosen = chosen.length ? videos.filter(function (video) { return chosen.indexOf(video.category) >= 0; }) : videos;
+      return inChosen.length ? inChosen : videos;
     }
 
     function current() { return history[at]; }
@@ -86,27 +83,6 @@
       previous: function () {
         if (at > 0) at--;
         return history[at];
-      },
-      // Returns the video to be on: the next one if the current was hidden.
-      hide: function (video) {
-        var id = video.id;
-        var now = current();
-        var hidden = settings.get('hidden');
-        if (hidden.indexOf(id) < 0) settings.set('hidden', hidden.concat(id));
-        function other(video) { return video.id !== id; }
-        var before = history.slice(0, at).filter(other);
-        history = before.concat(history.slice(at).filter(other));
-        upcoming = null;
-        if (now.id !== id) {
-          at = before.length;
-          return now;
-        }
-        at = before.length - 1;
-        return next();
-      },
-      showHidden: function () {
-        settings.set('hidden', []);
-        upcoming = null;
       },
       refilter: function () { upcoming = null; }
     };

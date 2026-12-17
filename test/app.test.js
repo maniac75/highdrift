@@ -313,11 +313,9 @@ t('OK opens the menu; its choices reach the app; volume stays with the TV', func
   assert.strictEqual(w.app.key(OK), true);
   assert.strictEqual(w.screen.menu.rows[0].focused, true);
   var shown = w.lastPlay().url;
-  w.app.key(DOWN);
   w.app.key(OK);
-  assert.strictEqual(w.screen.menu, null, 'hiding closes the menu');
+  assert.strictEqual(w.screen.menu, null, 'Next video closes the menu');
   assert.notStrictEqual(w.lastPlay().url, shown);
-  assert.strictEqual(w.settings.get('hidden').length, 1);
   w.app.key(OK);
   w.advance(10000);
   assert.strictEqual(w.screen.menu, null, 'closes by itself');
@@ -459,7 +457,7 @@ t('quick changes of quality prepare the next video once, with the last choice', 
   w.starts();
   var before = w.prepares.length;
   w.app.key(OK);
-  for (var i = 0; i < 3; i++) w.app.key(DOWN);
+  goTo(w, 'quality');
   w.app.key(OK);
   w.advance(200);
   w.app.key(OK);
@@ -581,6 +579,44 @@ t('the music stops on exit and when the sleep timer ends, also while the TV was 
   assert.strictEqual(w.radio.filter(function (what) { return what === 'asp'; }).length, 1, 'not started again');
 });
 
+t('with Repeat video on, the video that ends plays again; the arrows still change it', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  var first = w.lastPlay().url;
+  w.app.key(OK);
+  choose(w, 'repeat');
+  w.advance(10000);
+  assert.strictEqual(w.screen.menu, null, 'the menu closed by itself');
+  w.ends();
+  assert.strictEqual(w.plays.length, 2);
+  assert.strictEqual(w.lastPlay().url, first, 'the same video again');
+  w.starts();
+  w.app.key(RIGHT);
+  var second = w.lastPlay().url;
+  assert.notStrictEqual(second, first);
+  w.starts();
+  w.ends();
+  assert.strictEqual(w.lastPlay().url, second, 'the new one repeats too');
+});
+
+t('Repeat video keeps the video past its minutes; turning it off counts them again', function () {
+  var w = world();
+  w.settings.set('length', 2);
+  w.app.start();
+  w.starts();
+  var first = w.lastPlay().url;
+  w.app.key(OK);
+  choose(w, 'repeat');
+  w.advance(5 * MINUTE);
+  assert.strictEqual(w.plays.length, 1, 'the minutes do not move it on');
+  w.app.key(OK);
+  choose(w, 'repeat');
+  w.advance(10000);
+  assert.strictEqual(w.plays.length, 2, 'its minutes had passed: it moves on');
+  assert.notStrictEqual(w.lastPlay().url, first);
+});
+
 t('after the chosen minutes the next video plays, each counted from its own start', function () {
   var w = world();
   w.settings.set('length', 2);
@@ -671,27 +707,6 @@ t('hidden, offline and exit forget the minutes', function () {
     if (i !== 1) w.advance(5 * MINUTE);
     assert.strictEqual(w.plays.length, plays);
   });
-});
-
-t('Don\'t show this video hides the one on screen, even as its minutes run out', function () {
-  var w = world();
-  w.settings.set('length', 1);
-  w.app.start();
-  w.starts();
-  var seen = /V\d/.exec(w.lastPlay().url)[0];
-  w.advance(MINUTE - 1000);
-  w.app.key(OK);
-  w.advance(1000);
-  assert.strictEqual(w.plays.length, 2, 'the change has begun');
-  choose(w, 'hide');
-  assert.deepStrictEqual(w.settings.get('hidden'), [seen]);
-  assert.strictEqual(w.plays.length, 2, 'the one already coming stays');
-  w.starts();
-  var second = /V\d/.exec(w.lastPlay().url)[0];
-  w.app.key(OK);
-  choose(w, 'hide');
-  assert.deepStrictEqual(w.settings.get('hidden'), [seen, second]);
-  assert.strictEqual(w.plays.length, 3);
 });
 
 t('a video that starts when another was already asked for does not show its name', function () {

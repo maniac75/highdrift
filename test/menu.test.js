@@ -60,23 +60,8 @@ t('the rows come in the order of the design', function () {
   var s = setup();
   s.menu.open();
   assert.ok(s.menu.isOpen());
-  assert.deepStrictEqual(s.ids(), ['next', 'hide', 'categories', 'quality', 'clock', 'place', 'length', 'sleep', 'music', 'language', 'about', 'exit']);
+  assert.deepStrictEqual(s.ids(), ['next', 'categories', 'quality', 'clock', 'place', 'length', 'repeat', 'sleep', 'music', 'language', 'about', 'exit']);
   assert.strictEqual(s.focused().id, 'next', 'focus starts at the top');
-});
-
-t('showHidden only appears with hidden videos, with their count', function () {
-  var s = setup();
-  s.settings.set('hidden', ['X', 'Y', 'Z']);
-  s.menu.open();
-  assert.deepStrictEqual(s.ids(), ['next', 'hide', 'categories', 'quality', 'clock', 'place', 'length', 'sleep', 'music', 'language', 'showHidden', 'about', 'exit']);
-  var row = s.menu.view().rows[10];
-  assert.strictEqual(row.label, 'Mostrar ocultos (3)');
-  s.goTo('showHidden');
-  s.menu.press('choose');
-  assert.deepStrictEqual(s.emitted, ['showHidden']);
-  s.settings.set('hidden', []);
-  assert.ok(s.ids().indexOf('showHidden') < 0);
-  assert.strictEqual(s.focused().id, 'about', 'the focus stays on a row that exists');
 });
 
 t('up and down move the focus and wrap around', function () {
@@ -87,14 +72,14 @@ t('up and down move the focus and wrap around', function () {
   s.menu.press('down');
   assert.strictEqual(s.focused().id, 'next');
   s.menu.press('down');
-  assert.strictEqual(s.focused().id, 'hide');
+  assert.strictEqual(s.focused().id, 'categories');
 });
 
 t('choosing cycles quality, clock, place, sleep and language', function () {
   var s = setup();
   s.menu.open();
   function choose(id) { s.goTo(id); s.menu.press('choose'); return s.focused().value; }
-  assert.strictEqual(s.menu.view().rows[3].value, 'Automática');
+  assert.strictEqual(s.menu.view().rows[2].value, 'Automática');
   assert.strictEqual(choose('quality'), 'Normal');
   assert.strictEqual(s.settings.get('quality'), 'hd');
   assert.strictEqual(choose('quality'), 'Automática');
@@ -115,8 +100,23 @@ t('choosing cycles quality, clock, place, sleep and language', function () {
   assert.ok(s.menu.isOpen(), 'changing a value keeps the menu open');
 });
 
-t('next, hide and exit tell the app and close the menu', function () {
-  ['next', 'hide', 'exit'].forEach(function (id) {
+t('Repeat video turns on and off, tells the app and keeps the menu open', function () {
+  var s = setup();
+  s.menu.open();
+  s.goTo('repeat');
+  assert.strictEqual(s.focused().label, 'Repetir video');
+  assert.strictEqual(s.focused().value, 'Apagado');
+  s.menu.press('choose');
+  assert.strictEqual(s.focused().value, 'Encendido');
+  assert.strictEqual(s.settings.get('repeat'), true);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('repeat'), false);
+  assert.deepStrictEqual(s.emitted, ['repeat', 'repeat']);
+  assert.ok(s.menu.isOpen());
+});
+
+t('next and exit tell the app and close the menu', function () {
+  ['next', 'exit'].forEach(function (id) {
     var s = setup();
     s.menu.open();
     s.goTo(id);
@@ -179,7 +179,7 @@ t('closes after 10 s without keys', function () {
   assert.deepStrictEqual(s.elapse(), [], 'closing cancels the wait');
 });
 
-t('about shows app version, service version and quality in use', function () {
+t('about shows app version, service version, quality in use and who made it', function () {
   var s = setup();
   s.menu.open();
   s.goTo('about');
@@ -187,20 +187,31 @@ t('about shows app version, service version and quality in use', function () {
   var view = s.menu.view();
   assert.strictEqual(view.title, 'Acerca de');
   assert.deepStrictEqual(view.rows.map(function (row) { return [row.label, row.value]; }), [
-    ['Versión de la app', '0.2.0'], ['Versión del servicio', '0.1.0'], ['Calidad en uso', '4K']
+    ['Versión de la app', '0.2.0'], ['Versión del servicio', '0.1.0'], ['Calidad en uso', '4K'],
+    ['Creada por', 'maniac75'], ['Web', 'maniac75.com']
   ]);
   s.info.serviceVersion = function () { return null; };
   s.info.qualityInUse = function () { return 'hd'; };
-  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), ['0.2.0', 'Sin servicio', '1080p']);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), ['0.2.0', 'Sin servicio', '1080p', 'maniac75', 'maniac75.com']);
   s.menu.press('close');
   assert.strictEqual(s.focused().id, 'about');
+});
+
+t('about names the maker in English too', function () {
+  var s = setup('en');
+  s.menu.open();
+  s.goTo('about');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.menu.view().rows.slice(3).map(function (row) { return [row.label, row.value]; }), [
+    ['Made by', 'maniac75'], ['Website', 'maniac75.com']
+  ]);
 });
 
 t('the menu speaks English when the app lacks the TV\'s language', function () {
   var s = setup('ja');
   s.menu.open();
   assert.strictEqual(s.menu.view().rows[0].label, 'Next video');
-  assert.strictEqual(s.menu.view().rows[3].value, 'Automatic');
+  assert.strictEqual(s.menu.view().rows[2].value, 'Automatic');
 });
 
 t('every text exists in the six languages', function () {
