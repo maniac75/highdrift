@@ -12,6 +12,17 @@
     return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM');
   };
 
+  // The wall time from UTC and the offset written in the TV's own time text
+  // ("... GMT-0300 ..."). On Tizen 5.0 both the browser and the TV's getHours()
+  // use an old rule for Chile and come out an hour behind; that text does not.
+  root.wallTime = function (utcMs, tvText) {
+    var m = /GMT([+-])(\d\d)(\d\d)/.exec(tvText || '');
+    if (!m) return null;
+    var minutes = (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
+    var d = new Date(utcMs + minutes * 60000);
+    return { getHours: function () { return d.getUTCHours(); }, getMinutes: function () { return d.getUTCMinutes(); } };
+  };
+
   root.createScreen = function (document, wait) {
     wait = wait || function (ms, fn) {
       var id = setTimeout(fn, ms);

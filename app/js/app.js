@@ -320,7 +320,7 @@
         exit: function () { quietly(function () { tizen.application.getCurrentApplication().exit(); }); },
         now: function () { return Date.now(); },
         // The TV's wall time, in the TV's time zone (Tizen 5.0's browser misreads it).
-        localTime: function () { return quietly(function () { return tizen.time.getCurrentDateTime(); }) || null; },
+        localTime: function () { return quietly(function () { return HD.wallTime(Date.now(), tizen.time.getCurrentDateTime().toString()); }) || null; },
         wait: wait
       },
       createPlaylist: HD.createPlaylist,

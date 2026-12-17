@@ -117,3 +117,14 @@ t('a place name taken away leaves quickly, unlike the slow fade after 5 s', func
   view.place(null);
   assert.strictEqual(doc.byId.place.className, 'gone');
 });
+
+t('wallTime takes the offset from the TV\'s own time text, since Tizen 5.0 gets hours wrong', function () {
+  var at = Date.UTC(2026, 11, 17, 0, 43, 11);
+  var chile = screen.wallTime(at, 'Wednesday, December 16, 2026, 9:43:11 PM GMT-0300 Chile Time');
+  assert.strictEqual(chile.getHours(), 21);
+  assert.strictEqual(chile.getMinutes(), 43);
+  var india = screen.wallTime(at, 'Thursday, December 17, 2026, 6:13:11 AM GMT+0530 India Time');
+  assert.strictEqual(india.getHours(), 6);
+  assert.strictEqual(india.getMinutes(), 13);
+  assert.strictEqual(screen.wallTime(at, 'no offset here'), null);
+});
