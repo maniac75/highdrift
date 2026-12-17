@@ -175,7 +175,9 @@
       cancelClock = cancel(cancelClock);
       if (!settings.get('clock')) { screen.clock(null); return; }
       var now = tv.now();
-      screen.clock(parts.clockText(new Date(now), settings.get('language')));
+      // The TV's own time when it gives one: an old browser can get the time zone wrong.
+      var time = (tv.localTime && tv.localTime()) || new Date(now);
+      screen.clock(parts.clockText(time, settings.get('language')));
       cancelClock = tv.wait(MINUTE - now % MINUTE, drawClock);
     }
 
@@ -317,6 +319,8 @@
         isUhd: function () { return quietly(function () { return webapis.productinfo.isUdPanelSupported(); }) === true; },
         exit: function () { quietly(function () { tizen.application.getCurrentApplication().exit(); }); },
         now: function () { return Date.now(); },
+        // The TV's wall time, in the TV's time zone (Tizen 5.0's browser misreads it).
+        localTime: function () { return quietly(function () { return tizen.time.getCurrentDateTime(); }) || null; },
         wait: wait
       },
       createPlaylist: HD.createPlaylist,

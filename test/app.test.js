@@ -120,6 +120,7 @@ function world(options) {
     clockText: screenModule.clockText,
     random: function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
   };
+  if (options.tvTime) parts.tv.localTime = options.tvTime;
   w.app = app.createApp(parts);
   return w;
 }
@@ -396,4 +397,12 @@ t('the place name leaves as soon as the change to another video begins', functio
   w.app.key(RIGHT);
   w.advance(1);
   assert.strictEqual(w.screen.place, null, 'gone before the shade comes down');
+});
+
+t('the clock reads the hour from the TV, whose time zone is right, not from the browser', function () {
+  var w = world({ tvTime: function () { return { getHours: function () { return 21; }, getMinutes: function () { return 37; } }; } });
+  w.settings.set('clock', true);
+  w.app.start();
+  w.starts();
+  assert.strictEqual(w.screen.clock, '21:37');
 });
