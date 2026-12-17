@@ -25,6 +25,10 @@ The clock was an hour behind on Tizen 5.0. A diagnostic build showed, at 21:43 l
 
 Both the browser and `getHours()` apply an old rule for Chile. The clock now adds the offset written in that text to UTC, and falls back to the browser's time when there is no such text.
 
+## Version 0.1.1
+
+Checked by eye on both TVs on 2026-12-16: the left arrow on the first video leaves it playing, a video plays normally after holding the right arrow, and the About page shows 0.1.1 for both the app and the service.
+
 ## Not checked
 
 - The time from a cold start on Tizen 5.0, with the relay not yet running.
