@@ -1,10 +1,12 @@
 // Reads the catalogue Apple publishes for its aerial videos: a tar archive with
 // entries.json and one binary plist of texts per language. Only what the app
-// needs comes out: categories, two addresses per video and names in en and es.
+// needs comes out: categories, two addresses per video and names in six languages.
 //
 // Tizen 5.0 runs this on Node 4: ES5 only.
 
-var FORMAT = 1;
+var FORMAT = 2;
+// The app's languages and the folders that hold them, the best one first.
+var LANGUAGES = { en: ['en'], es: ['es_419', 'es'], pt: ['pt_BR'], fr: ['fr'], de: ['de'], it: ['it'] };
 var STRINGS = 'TVIdleScreenStrings.bundle/';
 var STRINGS_FILE = '/Localizable.nocache.strings';
 
@@ -117,11 +119,22 @@ function parseCatalog(archive) {
   var entries;
   try { entries = JSON.parse(found['entries.json'].toString('utf8')); } catch (e) { fail('bad entries.json'); }
   if (!entries || !(entries.assets instanceof Array)) fail('no videos');
-  var en = texts(found, 'en') || {};
-  var es = texts(found, 'es_419') || texts(found, 'es') || {};
+  var tables = {};
+  Object.keys(LANGUAGES).forEach(function (language) {
+    tables[language] = LANGUAGES[language].reduce(function (table, folder) {
+      return table || texts(found, folder);
+    }, null) || {};
+  });
 
-  function named(table, key, fallback) {
-    return typeof table[key] === 'string' && table[key] ? table[key] : fallback;
+  // Adds the name in each language to item; English, or fallback, where one is missing.
+  function named(item, key, fallback) {
+    function read(language, other) {
+      var name = tables[language][key];
+      return typeof name === 'string' && name ? name : other;
+    }
+    var english = read('en', fallback);
+    Object.keys(LANGUAGES).forEach(function (language) { item[language] = read(language, english); });
+    return item;
   }
 
   var categories = (entries.categories || []).filter(function (category) {
@@ -129,8 +142,7 @@ function parseCatalog(archive) {
   }).sort(function (a, b) {
     return (a.preferredOrder || 0) - (b.preferredOrder || 0);
   }).map(function (category) {
-    var english = named(en, category.localizedNameKey, category.id);
-    return { id: category.id, en: english, es: named(es, category.localizedNameKey, english) };
+    return named({ id: category.id }, category.localizedNameKey, category.id);
   });
 
   var videos = [];
@@ -141,15 +153,12 @@ function parseCatalog(archive) {
     if (typeof uhd !== 'string' || typeof hd !== 'string') return;
     var key = asset.pointsOfInterest && asset.pointsOfInterest['0'];
     var label = typeof asset.accessibilityLabel === 'string' ? asset.accessibilityLabel : '';
-    var english = named(en, key, label);
-    videos.push({
+    videos.push(named({
       id: asset.id,
       category: asset.categories instanceof Array && typeof asset.categories[0] === 'string' ? asset.categories[0] : '',
       uhd: uhd,
-      hd: hd,
-      en: english,
-      es: named(es, key, english)
-    });
+      hd: hd
+    }, key, label));
   });
   if (!videos.length) fail('no playable videos');
   return { format: FORMAT, categories: categories, videos: videos };

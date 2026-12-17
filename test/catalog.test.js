@@ -42,6 +42,10 @@ function archive(options) {
     { name: STRINGS + 'es.lproj/Localizable.nocache.strings',
       data: files.stringsPlist({ CategoryA: 'Ciudades (es)', CategoryB: 'Mar (es)', V1_0: 'Sobre el puente (es)' }) }
   ];
+  [['pt_BR', 'Cidades', 'Sobre a ponte'], ['fr', 'Villes', 'Au-dessus du pont'], ['de', 'Städte', 'Über der Brücke']].forEach(function (row) {
+    list.push({ name: STRINGS + row[0] + '.lproj/Localizable.nocache.strings',
+      data: files.stringsPlist({ CategoryA: row[1], V1_0: row[2] }) });
+  });
   if (!options.noLatin) {
     list.push({ name: STRINGS + 'es_419.lproj/Localizable.nocache.strings',
       data: files.stringsPlist({ CategoryA: 'Ciudades', CategoryB: 'Océano', V1_0: 'Sobre el puente' }) });
@@ -77,18 +81,19 @@ function withRelay(served, intercept, run, extra) {
   });
 }
 
-t('reads videos, categories and both languages', function () {
+t('reads videos, categories and the six languages, English where one is missing', function () {
   var catalog = parseCatalog(archive());
-  assert.strictEqual(catalog.format, 1);
+  assert.strictEqual(catalog.format, 2);
   assert.deepStrictEqual(catalog.categories, [
-    { id: 'CAT-A', en: 'Cities', es: 'Ciudades' },
-    { id: 'CAT-B', en: 'Sea', es: 'Océano' }
+    { id: 'CAT-A', en: 'Cities', es: 'Ciudades', pt: 'Cidades', fr: 'Villes', de: 'Städte', it: 'Cities' },
+    { id: 'CAT-B', en: 'Sea', es: 'Océano', pt: 'Sea', fr: 'Sea', de: 'Sea', it: 'Sea' }
   ]);
   assert.deepStrictEqual(catalog.videos[0], {
     id: 'V1', category: 'CAT-A',
     uhd: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_4K.mov',
     hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K.mov',
-    en: 'Over the bridge', es: 'Sobre el puente'
+    en: 'Over the bridge', es: 'Sobre el puente', pt: 'Sobre a ponte', fr: 'Au-dessus du pont', de: 'Über der Brücke',
+    it: 'Over the bridge'
   });
   assert.strictEqual(catalog.videos[1].en, 'Label two', 'no point of interest: the label');
   assert.strictEqual(catalog.videos[1].es, 'Label two');
@@ -182,9 +187,12 @@ t('cached() is null for damaged JSON or another format', function () {
   var never = function () { throw new Error('not asked'); };
   assert.strictEqual(createCatalogStore(memoryStorage(), never).cached(), null);
   assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{broken' }), never).cached(), null);
-  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":2,"videos":[{}]}' }), never).cached(), null);
-  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":1,"videos":[]}' }), never).cached(), null);
+  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":3,"videos":[]}' }), never).cached(), null);
+  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":2,"videos":[]}' }), never).cached(), null);
   var good = parseCatalog(archive());
+  var older = JSON.parse(JSON.stringify(good));
+  older.format = 1;
+  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': JSON.stringify(older) }), never).cached(), null, 'from 0.1.1');
   var store = createCatalogStore(memoryStorage({ 'highdrift.catalog': JSON.stringify(good) }), never);
   assert.deepStrictEqual(store.cached(), good);
 });
@@ -206,7 +214,7 @@ t('a failed refresh keeps the cached catalog', function () {
   var answers = [];
   var store = createCatalogStore(storage, function (done) { done(new Error('offline')); });
   store.refresh(function (error, catalog) { answers.push([error && error.message, catalog]); });
-  var bad = createCatalogStore(storage, function (done) { done(null, { format: 1, videos: [] }); });
+  var bad = createCatalogStore(storage, function (done) { done(null, { format: 2, videos: [] }); });
   bad.refresh(function (error, catalog) { answers.push([error && error.message, catalog]); });
   assert.deepStrictEqual(answers, [['offline', good], ['not a catalogue', good]]);
   assert.deepStrictEqual(store.cached(), good);

@@ -2,7 +2,7 @@
 // Apple. A stored copy that is damaged or of another format counts as none.
 (function (root) {
   var KEY = 'highdrift.catalog';
-  var FORMAT = 1;
+  var FORMAT = 2;
 
   function playable(video) {
     return !!video && ['id', 'uhd', 'hd'].every(function (key) { return typeof video[key] === 'string'; });

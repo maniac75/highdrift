@@ -2,12 +2,13 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '0.1.1';
-  var SERVICE_VERSION = '0.1.1';
+  var APP_VERSION = '0.2.0';
+  var SERVICE_VERSION = '0.2.0';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
   var FAILURES_BEFORE_OFFLINE = 3;
   var PREPARE_AFTER_MS = 600;
+  var LENGTH_SETTLE_MS = 3000;
   var MINUTE = 60000;
 
   function createApp(parts) {
@@ -28,8 +29,15 @@
     var cancelClock = null;
     var cancelSleep = null;
     var sleepDeadline = null;
+    var cancelLength = null;
+    var startedAt = null;  // when the video on screen began; null while it changes
+    var onScreen = null;   // the last video that appeared: the next is chosen before it leaves
+    var asked = null;      // the address the player was last asked for
+    var station = 'off';
+    var sounding = null;   // the name of the station that is heard
 
     var player = parts.makePlayer({ started: started, ended: ended, failed: failed });
+    var radio = parts.makeRadio({ started: function (playing) { sounding = playing.name; showStation(); } });
 
     function say(key) { return parts.text(settings.get('language'), key); }
 
@@ -50,13 +58,16 @@
 
     function show(video) {
       var token = ++playToken;
+      leaveVideo();
+      asked = null;
       // The name belongs to the video that is leaving: it goes with it.
       screen.place(null);
       relay.ensure(function (up) {
         if (token !== playToken || exiting || hiddenNow) return;
         serviceUp = up;
         var uhd = wantsUhd();
-        player.play(address(video, uhd), { uhd: uhd });
+        asked = address(video, uhd);
+        player.play(asked, { uhd: uhd });
       });
     }
 
@@ -81,7 +92,8 @@
       });
     }
 
-    function started() {
+    function started(url) {
+      if (url !== asked) return;
       failures = 0;
       playlist.shown();
       cancelRetry = cancel(cancelRetry);
@@ -91,12 +103,44 @@
       }
       screen.splash(false);
       tv.screenSaver(false);
-      var video = playlist.current();
-      if (settings.get('place') && !(menu && menu.isOpen())) screen.place(video[settings.get('language')] || video.en);
+      startedAt = tv.now();
+      armLength(0);
+      onScreen = playlist.current();
+      if (alwaysNamed() || settings.get('place') && !menu.isOpen()) showName();
       prepareNext();
     }
 
-    function ended() { show(playlist.next()); }
+    function alwaysNamed() { return settings.get('place') === 'always'; }
+
+    function showName() {
+      if (startedAt === null) return;
+      screen.place(onScreen[settings.get('language')] || onScreen.en, alwaysNamed());
+      showStation();
+    }
+
+    // Goes wherever the place name goes.
+    function showStation() {
+      if (sounding) screen.station(sounding, alwaysNamed() ? 'always' : undefined);
+    }
+
+    // A video already on its way out may still reach its end: that is not another change.
+    function ended() { if (startedAt !== null) show(playlist.next()); }
+
+    function leaveVideo() {
+      startedAt = null;
+      cancelLength = cancel(cancelLength);
+    }
+
+    // The minutes chosen for each video, counted from when it appeared.
+    function armLength(atLeast) {
+      var minutes = settings.get('length');
+      cancelLength = cancel(cancelLength);
+      if (!minutes || startedAt === null) return;
+      cancelLength = tv.wait(Math.max(atLeast, startedAt + minutes * MINUTE - tv.now()), function () {
+        cancelLength = null;
+        show(playlist.next());
+      });
+    }
 
     function failed() {
       failures++;
@@ -108,6 +152,7 @@
     }
 
     function goOffline(retry) {
+      leaveVideo();
       player.stop();
       screen.place(null);
       tv.screenSaver(true);
@@ -118,6 +163,32 @@
         cancelRetry = null;
         retry();
       });
+    }
+
+    // ── Music ──
+
+    // Plays what the settings say. The videos never wait for it.
+    function playMusic() {
+      var chosenStation = settings.get('music');
+      if (chosenStation === 'off') stopMusic();
+      else radio.play(chosenStation);
+      station = chosenStation;
+    }
+
+    function stopMusic() {
+      station = 'off';
+      sounding = null;
+      radio.stop();
+      screen.station(null);
+    }
+
+    function changeMusic() {
+      var before = station;
+      playMusic();
+      if (station !== 'off' && station !== before) {
+        sounding = null;
+        screen.station(parts.stationById(station).name + ' · ' + say('loading'), 'loading');
+      }
     }
 
     // ── Catalogue ──
@@ -145,14 +216,29 @@
 
     function drawMenu() { screen.menu(menu && menu.isOpen() ? menu.view() : null); }
 
+    function hide() {
+      var coming = playlist.current();
+      var video = playlist.hide(onScreen || coming);
+      if (video !== coming) show(video);
+    }
+
     function chosen(what) {
       if (what === 'next') show(playlist.next());
-      else if (what === 'hide') show(playlist.hideCurrent());
+      else if (what === 'hide') hide();
       else if (what === 'showHidden') playlist.showHidden();
       else if (what === 'filter') { playlist.refilter(); prepareSoon(); }
       else if (what === 'quality') prepareSoon();
+      else if (what === 'length') armLength(LENGTH_SETTLE_MS);
       else if (what === 'sleep') armSleep();
-      else if (what === 'display') drawClock();
+      else if (what === 'music') changeMusic();
+      else if (what === 'display') {
+        drawClock();
+        if (alwaysNamed()) showName();
+        else {
+          screen.place(null);
+          if (sounding) screen.station(null);
+        }
+      }
       else if (what === 'exit') leave();
       drawMenu();
     }
@@ -167,7 +253,9 @@
       }
       if (action === 'menu') {
         menu.open();
-        screen.place(null);
+        if (!alwaysNamed()) screen.place(null);
+      } else if (action === 'name') {
+        showName();
       } else if (action === 'next') {
         show(playlist.next());
       } else if (action === 'previous') {
@@ -217,6 +305,8 @@
       cancelPrepare = cancel(cancelPrepare);
       cancelClock = cancel(cancelClock);
       cancelSleep = cancel(cancelSleep);
+      leaveVideo();
+      stopMusic();
       if (menu) menu.close();
       player.stop();
       tv.screenSaver(true);
@@ -227,6 +317,7 @@
       start: function () {
         drawClock();
         armSleep();
+        if (settings.get('music') !== 'off') playMusic();
         var cached = parts.catalogStore.cached();
         if (cached) {
           begin(cached);
@@ -241,6 +332,8 @@
         hiddenNow = true;
         playToken++;
         cancelRetry = cancel(cancelRetry);
+        leaveVideo();
+        stopMusic();
         if (menu) menu.close();
         screen.menu(null);
         screen.place(null);
@@ -253,6 +346,7 @@
         if (sleepDeadline !== null && tv.now() >= sleepDeadline) { leave(); return; }
         waitForSleep();
         drawClock();
+        playMusic();
         if (playlist) show(playlist.current());
         else loadCatalog();
       }
@@ -323,6 +417,8 @@
       catalogStore: catalogStore,
       relay: relay,
       makePlayer: function (events) { return HD.createPlayer(samsung, events); },
+      makeRadio: function (events) { return HD.createRadio(function () { return new Audio(); }, wait, events); },
+      stationById: HD.stationById,
       screen: screen,
       tv: {
         screenSaver: function (on) {

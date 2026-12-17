@@ -25,11 +25,16 @@ t('defaults', function () {
   assert.deepStrictEqual(settings.get('seen'), []);
 });
 
-t('the language starts as the TV one when it is Spanish, otherwise English', function () {
+t('the language starts as the TV one when the app has it, otherwise English', function () {
   assert.strictEqual(createSettings(memoryStorage(), 'es').get('language'), 'es');
   assert.strictEqual(createSettings(memoryStorage(), 'ES_us').get('language'), 'es');
   assert.strictEqual(createSettings(memoryStorage(), 'en-US').get('language'), 'en');
-  assert.strictEqual(createSettings(memoryStorage(), 'fr-FR').get('language'), 'en');
+  assert.strictEqual(createSettings(memoryStorage(), 'pt-BR').get('language'), 'pt');
+  assert.strictEqual(createSettings(memoryStorage(), 'fr-FR').get('language'), 'fr');
+  assert.strictEqual(createSettings(memoryStorage(), 'de').get('language'), 'de');
+  assert.strictEqual(createSettings(memoryStorage(), 'it-IT').get('language'), 'it');
+  assert.strictEqual(createSettings(memoryStorage(), 'ja-JP').get('language'), 'en');
+  assert.strictEqual(createSettings(memoryStorage(), 'est').get('language'), 'en', 'Estonian is not Spanish');
   assert.strictEqual(createSettings(memoryStorage(), undefined).get('language'), 'en');
 });
 
@@ -57,7 +62,7 @@ t('survives damaged storage', function () {
 t('an unknown value falls back to its default', function () {
   var stored = {};
   stored[KEY] = JSON.stringify({
-    quality: '8k', clock: 'yes', place: 1, language: 'de', sleep: 45,
+    quality: '8k', clock: 'yes', place: 1, language: 'ja', sleep: 45,
     categories: 'A', hidden: [1, 'B', null], seen: {}
   });
   var settings = createSettings(memoryStorage(stored), 'es');
@@ -86,4 +91,27 @@ t('a list handed out cannot change the settings', function () {
   var settings = createSettings(memoryStorage(), 'en');
   settings.get('hidden').push('X');
   assert.deepStrictEqual(settings.get('hidden'), []);
+});
+
+t('music is off by default and remembers only stations of the list', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  assert.strictEqual(settings.get('music'), 'off');
+  settings.set('music', 'jazz');
+  assert.strictEqual(createSettings(storage, 'en').get('music'), 'jazz');
+  settings.set('music', 'gone');
+  assert.strictEqual(settings.get('music'), 'off');
+  assert.strictEqual(createSettings(memoryStorage({ 'highdrift.settings': '{"music":"gone"}' }), 'en').get('music'), 'off');
+});
+
+t('each video plays whole by default and only the offered minutes are kept', function () {
+  var settings = createSettings(memoryStorage(), 'en');
+  assert.strictEqual(settings.get('length'), 0);
+  [1, 2, 3, 5, 10, 0].forEach(function (minutes) {
+    settings.set('length', minutes);
+    assert.strictEqual(settings.get('length'), minutes);
+  });
+  settings.set('length', 4);
+  assert.strictEqual(settings.get('length'), 0);
+  assert.strictEqual(createSettings(memoryStorage({ 'highdrift.settings': '{"length":"5"}' }), 'en').get('length'), 0);
 });

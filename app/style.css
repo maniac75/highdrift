@@ -19,16 +19,18 @@ html, body {
   font-size: 56px; font-weight: 300; letter-spacing: 14px; color: rgba(255, 255, 255, 0.28);
 }
 
-#place, #clock {
-  position: absolute; bottom: 64px; z-index: 4;
+#names, #clock { position: absolute; bottom: 64px; z-index: 4; }
+/* A long place name takes two lines and pushes the station up. */
+#names { left: 80px; width: 1240px; }
+#place, #station, #clock {
   font-size: 34px; line-height: 44px; font-weight: 400;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 1px 6px rgba(0, 0, 0, 0.85), 0 2px 18px rgba(0, 0, 0, 0.8);
   opacity: 0; transition: opacity 1.6s ease-out;
 }
-#place { left: 80px; max-width: 1240px; }
+#station { margin-bottom: 8px; font-size: 28px; color: rgba(255, 255, 255, 0.8); }
 #clock { right: 80px; color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
-#place.shown { opacity: 1; transition-duration: 0.6s; }
-#place.gone { transition-duration: 0.3s; }
+#place.shown, #station.shown { opacity: 1; transition-duration: 0.6s; }
+#place.gone, #station.gone { transition-duration: 0.3s; }
 #clock.shown { opacity: 1; }
 
 #offline {
@@ -40,7 +42,7 @@ html, body {
 
 #menu {
   position: absolute; z-index: 3; top: 0; right: 0; width: 600px; height: 1080px;
-  box-sizing: border-box; padding: 120px 0 0;
+  box-sizing: border-box; padding: 84px 0 0;
   background: rgba(12, 14, 18, 0.78);
   opacity: 0; transition: opacity 0.2s linear; visibility: hidden;
 }
@@ -50,7 +52,7 @@ html, body {
   text-transform: uppercase; color: rgba(255, 255, 255, 0.5);
 }
 #menu .row {
-  display: flex; align-items: center; height: 66px; padding: 0 56px;
+  display: flex; align-items: center; height: 62px; padding: 0 56px;
   font-size: 30px; border-left: 6px solid transparent;
 }
 #menu .row.focused { background: rgba(255, 255, 255, 0.16); border-left-color: #fff; }

@@ -11,8 +11,13 @@ t('with the menu closed: OK opens it and the arrows change video', function () {
   assert.strictEqual(keyAction(LEFT, false), 'previous');
 });
 
-t('with the menu closed: up, down, Back, Exit and any other key leave', function () {
-  [UP, DOWN, BACK, EXIT, 403, 10252, 65, 0].forEach(function (code) {
+t('with the menu closed: up and down show the place name', function () {
+  assert.strictEqual(keyAction(UP, false), 'name');
+  assert.strictEqual(keyAction(DOWN, false), 'name');
+});
+
+t('with the menu closed: Back, Exit and any other key leave', function () {
+  [BACK, EXIT, 403, 10252, 65, 0].forEach(function (code) {
     assert.strictEqual(keyAction(code, false), 'exit', 'key ' + code);
   });
 });

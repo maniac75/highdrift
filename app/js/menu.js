@@ -2,12 +2,15 @@
 // choice changes; drawing it is the screen's job and acting on it the app's.
 (function (root) {
   var text = root.text || require('./texts').text;
+  var STATIONS = root.STATIONS || require('./radio').STATIONS;
   var CLOSE_AFTER_MS = 10000;
   var SLEEP = [0, 30, 60, 120];
-  var LANGUAGES = { es: 'Español', en: 'English' };
+  var LENGTH = [0, 1, 2, 3, 5, 10];
+  var PLACE = [true, 'always', false];
+  var LANGUAGES = { en: 'English', es: 'Español', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano' };
 
   // info: { appVersion, serviceVersion(), qualityInUse(), wait(ms, fn) -> cancel }
-  // emit: 'next'|'hide'|'showHidden'|'filter'|'quality'|'sleep'|'display'|'exit'|'closed'
+  // emit: 'next'|'hide'|'showHidden'|'filter'|'quality'|'length'|'sleep'|'music'|'display'|'exit'|'closed'
   root.createMenu = function (settings, catalog, info, emit) {
     var open = false;
     var page = 'main';
@@ -22,6 +25,24 @@
       return minutes < 60 ? minutes + ' min' : minutes / 60 + ' h';
     }
 
+    function lengthText(minutes) { return minutes ? minutes + ' min' : say('whole'); }
+
+    function placeText(when) { return say(when === 'always' ? 'always' : when ? 'briefly' : 'no'); }
+
+    function after(list, value) { return list[(list.indexOf(value) + 1) % list.length]; }
+
+    function musicRows() {
+      var chosen = settings.get('music');
+      return [{ id: 'off', label: say('musicOff'), value: chosen === 'off' }].concat(STATIONS.map(function (station) {
+        return { id: station.id, label: station.name, value: station.id === chosen };
+      }));
+    }
+
+    function musicText() {
+      var chosen = musicRows().filter(function (row) { return row.value; })[0];
+      return chosen.label;
+    }
+
     function mainRows() {
       var hidden = settings.get('hidden').length;
       var rows = [
@@ -30,8 +51,10 @@
         { id: 'categories', label: say('categories'), value: '›' },
         { id: 'quality', label: say('quality'), value: say(settings.get('quality') === 'hd' ? 'qualityHd' : 'qualityAuto') },
         { id: 'clock', label: say('clock'), value: say(settings.get('clock') ? 'on' : 'off') },
-        { id: 'place', label: say('place'), value: say(settings.get('place') ? 'yes' : 'no') },
+        { id: 'place', label: say('place'), value: placeText(settings.get('place')) },
+        { id: 'length', label: say('length'), value: lengthText(settings.get('length')) },
         { id: 'sleep', label: say('sleep'), value: sleepText(settings.get('sleep')) },
+        { id: 'music', label: say('music'), value: musicText() },
         { id: 'language', label: say('language'), value: LANGUAGES[settings.get('language')] }
       ];
       if (hidden) rows.push({ id: 'showHidden', label: say('showHidden') + ' (' + hidden + ')' });
@@ -60,12 +83,14 @@
     function rows() {
       if (page === 'categories') return categoryRows();
       if (page === 'about') return aboutRows();
+      if (page === 'music') return musicRows();
       return mainRows();
     }
 
     function title() {
       if (page === 'categories') return say('categories');
       if (page === 'about') return say('about');
+      if (page === 'music') return say('music');
       return say('title');
     }
 
@@ -111,25 +136,38 @@
       emit('filter');
     }
 
+    function chooseStation(id) {
+      settings.set('music', id);
+      back();
+      emit('music');
+    }
+
     function chooseMain(id) {
-      var value;
       if (id === 'next' || id === 'hide' || id === 'exit') {
         close();
         emit(id);
       } else if (id === 'categories' || id === 'about') {
         enter(id);
+      } else if (id === 'music') {
+        enter(id);
+        musicRows().forEach(function (row, i) { if (row.value) focus = i; });
       } else if (id === 'quality') {
         settings.set('quality', settings.get('quality') === 'hd' ? 'auto' : 'hd');
         emit('quality');
-      } else if (id === 'clock' || id === 'place') {
-        settings.set(id, !settings.get(id));
+      } else if (id === 'clock') {
+        settings.set('clock', !settings.get('clock'));
+        emit('display');
+      } else if (id === 'place') {
+        settings.set('place', after(PLACE, settings.get('place')));
         emit('display');
       } else if (id === 'sleep') {
-        value = SLEEP[(SLEEP.indexOf(settings.get('sleep')) + 1) % SLEEP.length];
-        settings.set('sleep', value);
+        settings.set('sleep', after(SLEEP, settings.get('sleep')));
         emit('sleep');
+      } else if (id === 'length') {
+        settings.set('length', after(LENGTH, settings.get('length')));
+        emit('length');
       } else if (id === 'language') {
-        settings.set('language', settings.get('language') === 'es' ? 'en' : 'es');
+        settings.set('language', after(Object.keys(LANGUAGES), settings.get('language')));
         emit('display');
       } else if (id === 'showHidden') {
         emit('showHidden');
@@ -159,6 +197,7 @@
         } else if (action === 'choose' && list[focus]) {
           if (page === 'main') chooseMain(list[focus].id);
           else if (page === 'categories') toggleCategory(list[focus].id);
+          else if (page === 'music') chooseStation(list[focus].id);
         }
       },
       view: function () {

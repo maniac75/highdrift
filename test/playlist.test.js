@@ -19,7 +19,7 @@ function catalog() {
       videos.push({ id: category + i, category: category, uhd: 'u', hd: 'h', en: category + i, es: category + i });
     }
   });
-  return { format: 1, categories: [{ id: 'A' }, { id: 'B' }], videos: videos };
+  return { format: 2, categories: [{ id: 'A' }, { id: 'B' }], videos: videos };
 }
 
 // A repeatable random sequence.
@@ -95,12 +95,12 @@ t('next after previous goes forward again', function () {
   assert.ok(watched.indexOf(fresh) < 0, 'then a new one');
 });
 
-t('hideCurrent moves on and never shows it again', function () {
+t('hiding the current video moves on and never shows it again', function () {
   var settings = createSettings(memoryStorage(), 'en');
   var playlist = createPlaylist(catalog(), settings, seeded(17));
   playlist.next();
   var hidden = playlist.current().id;
-  var after = playlist.hideCurrent();
+  var after = playlist.hide(playlist.current());
   assert.notStrictEqual(after.id, hidden);
   assert.strictEqual(playlist.current(), after);
   assert.deepStrictEqual(settings.get('hidden'), [hidden]);
@@ -144,9 +144,9 @@ t('all hidden in the chosen categories falls back to other visible videos, then 
 });
 
 t('hiding the last visible video still leaves something to play', function () {
-  var one = { format: 1, categories: [], videos: [{ id: 'X', category: 'A', uhd: 'u', hd: 'h', en: 'X', es: 'X' }] };
+  var one = { format: 2, categories: [], videos: [{ id: 'X', category: 'A', uhd: 'u', hd: 'h', en: 'X', es: 'X' }] };
   var playlist = createPlaylist(one, createSettings(memoryStorage(), 'en'), seeded(37));
-  assert.strictEqual(playlist.hideCurrent().id, 'X');
+  assert.strictEqual(playlist.hide(playlist.current()).id, 'X');
   assert.strictEqual(playlist.next().id, 'X');
 });
 
@@ -191,4 +191,16 @@ t('chosen categories no longer in the catalogue are forgotten', function () {
   settings.set('categories', ['GONE']);
   createPlaylist(catalog(), settings, seeded(47));
   assert.deepStrictEqual(settings.get('categories'), [], 'none left means all');
+});
+
+t('hiding the video just left keeps the one that is coming', function () {
+  var settings = require('../app/js/settings').createSettings({ getItem: function () { return null; }, setItem: function () {} }, 'en');
+  var videos = ['A', 'B', 'C'].map(function (id) { return { id: id, category: 'X' }; });
+  var playlist = require('../app/js/playlist').createPlaylist({ videos: videos, categories: [] }, settings, function () { return 0; });
+  var left = playlist.current();
+  var coming = playlist.next();
+  assert.strictEqual(playlist.hide(left), coming);
+  assert.strictEqual(playlist.current(), coming);
+  assert.deepStrictEqual(settings.get('hidden'), [left.id]);
+  assert.strictEqual(playlist.previous(), coming, 'it is gone from the history too');
 });

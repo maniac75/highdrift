@@ -1,14 +1,16 @@
 // Everything drawn over the video: the opening title, the place name, the
-// clock, the menu panel, the offline message and the shade used between videos.
+// radio station, the clock, the menu panel, the offline message and the shade
+// used between videos.
 (function (root) {
   var PLACE_MS = 5000;
+  var LOADING_MS = 30000;
 
   function two(n) { return (n < 10 ? '0' : '') + n; }
 
   root.clockText = function (date, language) {
     var h = date.getHours();
     var m = two(date.getMinutes());
-    if (language === 'es') return two(h) + ':' + m;
+    if (language !== 'en') return two(h) + ':' + m;
     return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM');
   };
 
@@ -30,7 +32,7 @@
     };
     function $(id) { return document.getElementById(id); }
     function show(id, on) { $(id).className = on ? 'shown' : ''; }
-    var cancelPlace = null;
+    var cancelName = {};
 
     function cell(className, text) {
       var span = document.createElement('span');
@@ -39,21 +41,26 @@
       return span;
     }
 
+    // A name that shows for a while and fades; without ms it stays.
+    function name(id, text, ms) {
+      if (cancelName[id]) cancelName[id]();
+      cancelName[id] = null;
+      // Taken away (a change of video, the menu): quick, unlike the slow fade.
+      if (!text) { $(id).className = 'gone'; return; }
+      $(id).textContent = text;
+      show(id, true);
+      if (ms) cancelName[id] = wait(ms, function () {
+        cancelName[id] = null;
+        show(id, false);
+      });
+    }
+
     return {
       splash: function (on) { show('splash', on); },
       shade: function (on) { show('shade', on); },
-      place: function (text) {
-        if (cancelPlace) cancelPlace();
-        cancelPlace = null;
-        // Taken away (a change of video, the menu): quick, unlike the slow fade.
-        if (!text) { $('place').className = 'gone'; return; }
-        $('place').textContent = text;
-        show('place', true);
-        cancelPlace = wait(PLACE_MS, function () {
-          cancelPlace = null;
-          show('place', false);
-        });
-      },
+      place: function (text, always) { name('place', text, always ? 0 : PLACE_MS); },
+      // how: 'loading', 'always' or nothing for a moment
+      station: function (text, how) { name('station', text, how === 'always' ? 0 : how === 'loading' ? LOADING_MS : PLACE_MS); },
       clock: function (text) {
         if (text) $('clock').textContent = text;
         show('clock', !!text);

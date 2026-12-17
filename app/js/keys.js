@@ -10,6 +10,7 @@
       if (code === OK) return 'menu';
       if (code === RIGHT) return 'next';
       if (code === LEFT) return 'previous';
+      if (code === UP || code === DOWN) return 'name';
       return 'exit';
     }
     if (code === UP) return 'up';

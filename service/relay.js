@@ -10,7 +10,7 @@ var https = require('https');
 var catalog = require('./catalog');
 
 var NAME = 'highdrift';
-var VERSION = '0.1.1';
+var VERSION = '0.2.0';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;

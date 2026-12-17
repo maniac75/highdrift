@@ -68,6 +68,8 @@
     function onProgress(slot) {
       if (slot.dropped) return;
       if (slot === incoming) {
+        // Another was asked for and the shade is coming down: this one is not shown.
+        if (cancelPending) return;
         var old = current;
         incoming = null;
         current = slot;

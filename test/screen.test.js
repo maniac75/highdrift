@@ -13,7 +13,7 @@ function fakeDocument() {
       get firstChild() { return this.children[0] || null; }
     };
   }
-  ['splash', 'place', 'clock', 'menu', 'offline', 'shade'].forEach(function (id) { byId[id] = element('div'); });
+  ['splash', 'place', 'clock', 'menu', 'offline', 'shade', 'station'].forEach(function (id) { byId[id] = element('div'); });
   return {
     byId: byId,
     getElementById: function (id) { return byId[id] || null; },
@@ -43,6 +43,9 @@ t('clockText at midnight, noon and 21:47 in both languages', function () {
   assert.strictEqual(screen.clockText(at(12, 0), 'es'), '12:00');
   assert.strictEqual(screen.clockText(at(21, 47), 'es'), '21:47');
   assert.strictEqual(screen.clockText(at(9, 5), 'es'), '09:05');
+  ['pt', 'fr', 'de', 'it'].forEach(function (language) {
+    assert.strictEqual(screen.clockText(at(21, 47), language), '21:47');
+  });
   assert.strictEqual(screen.clockText(at(0, 0), 'en'), '12:00 AM');
   assert.strictEqual(screen.clockText(at(12, 0), 'en'), '12:00 PM');
   assert.strictEqual(screen.clockText(at(21, 47), 'en'), '9:47 PM');
@@ -127,4 +130,37 @@ t('wallTime takes the offset from the TV\'s own time text, since Tizen 5.0 gets 
   assert.strictEqual(india.getHours(), 6);
   assert.strictEqual(india.getMinutes(), 13);
   assert.strictEqual(screen.wallTime(at, 'no offset here'), null);
+});
+
+t('the station shows for 5 s, or for 30 s while it loads', function () {
+  var doc = fakeDocument();
+  var wait = waits();
+  var view = screen.createScreen(doc, wait);
+  view.station('Jazz · Loading…', 'loading');
+  assert.strictEqual(doc.byId.station.textContent, 'Jazz · Loading…');
+  assert.strictEqual(doc.byId.station.className, 'shown');
+  view.station('Jazz');
+  assert.strictEqual(doc.byId.station.textContent, 'Jazz');
+  assert.deepStrictEqual(wait.run(), [5000], 'the name replaces the loading text');
+  assert.strictEqual(doc.byId.station.className, '');
+  view.station('Rock · Loading…', 'loading');
+  assert.deepStrictEqual(wait.run(), [30000]);
+  view.station('Rock', 'always');
+  assert.deepStrictEqual(wait.run(), [], 'stays');
+  view.station('Rock');
+  view.station(null);
+  assert.strictEqual(doc.byId.station.className, 'gone');
+  assert.deepStrictEqual(wait.run(), []);
+});
+
+t('a place name that stays never fades by itself', function () {
+  var doc = fakeDocument();
+  var wait = waits();
+  var view = screen.createScreen(doc, wait);
+  view.place('Over the bridge');
+  view.place('Over the bridge', true);
+  assert.deepStrictEqual(wait.run(), []);
+  assert.strictEqual(doc.byId.place.className, 'shown');
+  view.place(null);
+  assert.strictEqual(doc.byId.place.className, 'gone');
 });

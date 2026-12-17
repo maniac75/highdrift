@@ -27,7 +27,7 @@ function catalog() {
       uhd: 'https://sylvan.apple.com/Aerials/2x/Videos/V' + i + '_4K.mov',
       hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V' + i + '_2K.mov' });
   }
-  return { format: 1, categories: [{ id: 'A', en: 'A', es: 'A' }], videos: videos };
+  return { format: 2, categories: [{ id: 'A', en: 'A', es: 'A' }], videos: videos };
 }
 
 // Everything the app talks to, faked, with a clock that moves only when asked.
@@ -46,8 +46,9 @@ function world(options) {
     refreshes: [],
     plays: [],
     prepares: [],
+    radio: [],
     events: null,
-    screen: { offline: null, place: null, clock: null, splash: true, menu: null },
+    screen: { offline: null, place: null, clock: null, splash: true, menu: null, station: null },
     now: function () { return now + asleep; },
     wait: function (ms, fn) {
       var timer = { at: now + ms, fn: fn, cancelled: false };
@@ -98,9 +99,18 @@ function world(options) {
         stop: function () { log.push('stop'); }
       };
     },
+    stationById: require('../app/js/radio').stationById,
+    makeRadio: function (events) {
+      w.radioEvents = events;
+      return {
+        play: function (id) { w.radio.push(id); },
+        stop: function () { w.radio.push('stop'); }
+      };
+    },
     screen: {
+      station: function (text, how) { w.screen.station = text; w.screen.stationHow = how || null; },
       splash: function (on) { w.screen.splash = on; },
-      place: function (text) { w.screen.place = text; },
+      place: function (text, always) { w.screen.place = text; w.screen.placeStays = !!always; },
       clock: function (text) { w.screen.clock = text; },
       menu: function (view) { w.screen.menu = view; },
       offline: function (text) { w.screen.offline = text; log.push(text ? 'offline' : 'online'); },
@@ -123,6 +133,19 @@ function world(options) {
   if (options.tvTime) parts.tv.localTime = options.tvTime;
   w.app = app.createApp(parts);
   return w;
+}
+
+function goTo(w, id) {
+  for (var i = 0; i < 30; i++) {
+    if (w.screen.menu.rows.filter(function (row) { return row.focused; })[0].id === id) return;
+    w.app.key(DOWN);
+  }
+  throw new Error('no row ' + id);
+}
+
+function choose(w, id) {
+  goTo(w, id);
+  w.app.key(OK);
 }
 
 function only(log, kinds) { return log.filter(function (entry) { return kinds.indexOf(entry) >= 0; }); }
@@ -326,7 +349,7 @@ t('sleep counts from opening or from the change, and exits if it expired while t
   w.advance(20 * MINUTE);
   w.settings.set('sleep', 30);
   w.app.key(OK);
-  for (var i = 0; i < 6; i++) w.app.key(DOWN);
+  goTo(w, 'sleep');
   w.app.key(OK);
   assert.strictEqual(w.settings.get('sleep'), 60, 'set to one hour from the menu');
   w.advance(59 * MINUTE);
@@ -370,8 +393,7 @@ t('every exit path stops the player and turns the saver on before exit', functio
   w.app.start();
   w.starts();
   w.app.key(OK);
-  for (var i = 0; i < 9; i++) w.app.key(DOWN);
-  assert.strictEqual(w.screen.menu.rows.filter(function (r) { return r.focused; })[0].id, 'exit');
+  goTo(w, 'exit');
   w.app.key(OK);
   assert.deepStrictEqual(tail(w), ['stop', 'saver on', 'exit']);
 
@@ -462,4 +484,340 @@ t('a change of video or leaving drops the preparation that was waiting', functio
     w.advance(5000);
     assert.strictEqual(w.prepares.length, before);
   });
+});
+
+t('music off plays nothing; a saved station plays from the start', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  assert.ok(w.radio.every(function (what) { return what === 'stop'; }));
+  w = world({ cached: null });
+  w.settings.set('music', 'choice');
+  w.app.start();
+  assert.deepStrictEqual(w.radio, ['choice'], 'without waiting for the videos');
+  w.radioEvents.started({ id: 'choice', name: 'Choice Classic Rock' });
+  assert.strictEqual(w.screen.station, 'Choice Classic Rock');
+});
+
+t('a station chosen in the menu plays, says it is loading and then its name; Off stops it', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'jazz');
+  assert.strictEqual(w.radio.pop(), 'jazz');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Cargando…');
+  w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz');
+  choose(w, 'music');
+  choose(w, 'off');
+  assert.strictEqual(w.radio.pop(), 'stop');
+  assert.strictEqual(w.screen.station, null);
+});
+
+t('choosing the station already on does not say it is loading', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
+  w.screen.station = null;
+  w.app.key(OK);
+  choose(w, 'music');
+  w.app.key(OK);
+  assert.strictEqual(w.screen.station, null);
+});
+
+t('a change of video and being offline leave the music alone', function () {
+  var w = world();
+  w.settings.set('music', 'asp');
+  w.app.start();
+  w.starts();
+  w.app.key(RIGHT);
+  w.fails();
+  w.fails();
+  w.fails();
+  assert.ok(w.screen.offline);
+  assert.deepStrictEqual(w.radio, ['asp']);
+});
+
+t('the music stops while the app is hidden and comes back with it', function () {
+  var w = world();
+  w.settings.set('music', 'asp');
+  w.app.start();
+  w.starts();
+  w.app.hidden();
+  assert.deepStrictEqual(w.radio, ['asp', 'stop']);
+  assert.strictEqual(w.screen.station, null);
+  w.app.visible();
+  assert.deepStrictEqual(w.radio, ['asp', 'stop', 'asp']);
+});
+
+t('the music stops on exit and when the sleep timer ends, also while the TV was off', function () {
+  var w = world();
+  w.settings.set('music', 'asp');
+  w.app.start();
+  w.starts();
+  w.app.key(BACK);
+  assert.deepStrictEqual(w.radio, ['asp', 'stop']);
+
+  w = world();
+  w.settings.set('music', 'asp');
+  w.settings.set('sleep', 30);
+  w.app.start();
+  w.starts();
+  w.advance(30 * MINUTE);
+  assert.deepStrictEqual(w.radio, ['asp', 'stop']);
+
+  w = world();
+  w.settings.set('music', 'asp');
+  w.settings.set('sleep', 30);
+  w.app.start();
+  w.starts();
+  w.app.hidden();
+  w.jump(31 * MINUTE);
+  w.app.visible();
+  assert.strictEqual(w.radio.filter(function (what) { return what === 'asp'; }).length, 1, 'not started again');
+});
+
+t('after the chosen minutes the next video plays, each counted from its own start', function () {
+  var w = world();
+  w.settings.set('length', 2);
+  w.app.start();
+  w.advance(MINUTE);
+  w.starts();
+  w.advance(2 * MINUTE - 1);
+  assert.strictEqual(w.plays.length, 1);
+  w.advance(1);
+  assert.strictEqual(w.plays.length, 2);
+  w.advance(5 * MINUTE);
+  assert.strictEqual(w.plays.length, 2, 'nothing until the new one is on screen');
+  w.starts();
+  w.advance(2 * MINUTE);
+  assert.strictEqual(w.plays.length, 3);
+});
+
+t('whole videos are never cut', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.advance(60 * MINUTE);
+  assert.strictEqual(w.plays.length, 1);
+});
+
+t('a video that ends as its minutes run out moves on only once', function () {
+  var w = world();
+  w.settings.set('length', 1);
+  w.app.start();
+  w.starts();
+  w.advance(MINUTE);
+  w.ends();
+  assert.strictEqual(w.plays.length, 2, 'the end of the video that is leaving does not count');
+  w.starts();
+  w.advance(30000);
+  w.ends();
+  assert.strictEqual(w.plays.length, 3);
+  w.advance(MINUTE);
+  assert.strictEqual(w.plays.length, 3, 'its minutes were cancelled');
+});
+
+t('changing the minutes counts from when this video started', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.advance(90000);
+  w.app.key(OK);
+  choose(w, 'length');
+  w.advance(2999);
+  assert.strictEqual(w.plays.length, 1, 'there may be more taps');
+  w.advance(1);
+  assert.strictEqual(w.plays.length, 2, 'one minute had already passed');
+
+  w = world();
+  w.settings.set('length', 1);
+  w.app.start();
+  w.starts();
+  w.advance(50000);
+  w.app.key(OK);
+  choose(w, 'length');
+  w.advance(69999);
+  assert.strictEqual(w.plays.length, 1);
+  w.advance(1);
+  assert.strictEqual(w.plays.length, 2, 'two minutes after it started');
+});
+
+t('passing quickly over short lengths in the menu does not change the video', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.advance(4 * MINUTE);
+  w.app.key(OK);
+  for (var i = 0; i < 4; i++) { choose(w, 'length'); w.advance(300); }
+  assert.strictEqual(w.settings.get('length'), 5);
+  assert.strictEqual(w.plays.length, 1);
+});
+
+t('hidden, offline and exit forget the minutes', function () {
+  [function (w) { w.app.hidden(); }, function (w) { w.fails(); w.fails(); w.fails(); }, function (w) { w.app.key(BACK); }].forEach(function (act, i) {
+    var w = world();
+    w.settings.set('length', 1);
+    w.app.start();
+    w.starts();
+    act(w);
+    var plays = w.plays.length;
+    w.advance(9000);
+    w.jump(MINUTE);
+    if (i !== 1) w.advance(5 * MINUTE);
+    assert.strictEqual(w.plays.length, plays);
+  });
+});
+
+t('Don\'t show this video hides the one on screen, even as its minutes run out', function () {
+  var w = world();
+  w.settings.set('length', 1);
+  w.app.start();
+  w.starts();
+  var seen = /V\d/.exec(w.lastPlay().url)[0];
+  w.advance(MINUTE - 1000);
+  w.app.key(OK);
+  w.advance(1000);
+  assert.strictEqual(w.plays.length, 2, 'the change has begun');
+  choose(w, 'hide');
+  assert.deepStrictEqual(w.settings.get('hidden'), [seen]);
+  assert.strictEqual(w.plays.length, 2, 'the one already coming stays');
+  w.starts();
+  var second = /V\d/.exec(w.lastPlay().url)[0];
+  w.app.key(OK);
+  choose(w, 'hide');
+  assert.deepStrictEqual(w.settings.get('hidden'), [seen, second]);
+  assert.strictEqual(w.plays.length, 3);
+});
+
+t('a video that starts when another was already asked for does not show its name', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(RIGHT);
+  var late = w.lastPlay().url;
+  w.app.key(RIGHT);
+  w.events.started(late);
+  assert.strictEqual(w.screen.place, null);
+  w.starts();
+  assert.ok(w.screen.place);
+});
+
+t('the place name stays on with Always, also with the menu open, and goes with its video', function () {
+  var w = world();
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  var first = w.screen.place;
+  assert.ok(first);
+  assert.strictEqual(w.screen.placeStays, true);
+  w.app.key(OK);
+  assert.strictEqual(w.screen.place, first);
+  choose(w, 'next');
+  assert.strictEqual(w.screen.place, null);
+  w.starts();
+  assert.ok(w.screen.place && w.screen.place !== first);
+});
+
+t('the place row acts at once: Always shows the name, No takes it away, a new language rewrites it', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'place');
+  assert.ok(/^Lugar \d$/.test(w.screen.place));
+  assert.strictEqual(w.screen.placeStays, true);
+  w.settings.set('language', 'de');
+  choose(w, 'language');
+  w.settings.set('language', 'it');
+  choose(w, 'language');
+  assert.strictEqual(w.settings.get('language'), 'en');
+  assert.ok(/^Place \d$/.test(w.screen.place));
+  choose(w, 'place');
+  assert.strictEqual(w.screen.place, null);
+});
+
+t('up or down shows the place name for a moment, even with No', function () {
+  [38, DOWN].forEach(function (code) {
+    var w = world();
+    w.settings.set('place', false);
+    w.app.start();
+    w.app.key(code);
+    assert.strictEqual(w.screen.place, null, 'nothing on screen yet');
+    w.starts();
+    assert.strictEqual(w.screen.place, null);
+    w.app.key(code);
+    assert.ok(/^Lugar \d$/.test(w.screen.place));
+    assert.strictEqual(w.screen.placeStays, false);
+    w.app.key(RIGHT);
+    w.app.key(code);
+    assert.strictEqual(w.screen.place, null, 'not while the video changes');
+  });
+});
+
+t('up with Always does not make the name leave', function () {
+  var w = world();
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.app.key(38);
+  assert.strictEqual(w.screen.placeStays, true);
+});
+
+t('the station name comes with the place name, and stays with it', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz');
+  assert.strictEqual(w.screen.stationHow, 'always');
+  w.app.key(RIGHT);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz', 'the music goes on through the change');
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'place');
+  assert.strictEqual(w.screen.station, null, 'No takes both away');
+  w.app.key(BACK);
+  w.app.key(DOWN);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz', 'down shows both');
+  assert.strictEqual(w.screen.stationHow, null, 'for a moment');
+});
+
+t('the place name brings no station before it sounds, nor once it is off', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'jazz');
+  w.app.key(BACK);
+  w.app.key(DOWN);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Cargando…', 'still loading');
+  w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'off');
+  w.app.key(BACK);
+  w.app.key(DOWN);
+  assert.strictEqual(w.screen.station, null);
+});
+
+t('a new station does not show the name of the one before while it loads', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'pop');
+  w.app.key(BACK);
+  w.app.key(DOWN);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Pop · Cargando…');
 });

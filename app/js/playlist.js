@@ -87,15 +87,21 @@
         if (at > 0) at--;
         return history[at];
       },
-      hideCurrent: function () {
-        var id = current().id;
+      // Returns the video to be on: the next one if the current was hidden.
+      hide: function (video) {
+        var id = video.id;
+        var now = current();
         var hidden = settings.get('hidden');
         if (hidden.indexOf(id) < 0) settings.set('hidden', hidden.concat(id));
         function other(video) { return video.id !== id; }
         var before = history.slice(0, at).filter(other);
-        history = before.concat(history.slice(at + 1).filter(other));
-        at = before.length - 1;
+        history = before.concat(history.slice(at).filter(other));
         upcoming = null;
+        if (now.id !== id) {
+          at = before.length;
+          return now;
+        }
+        at = before.length - 1;
         return next();
       },
       showHidden: function () {

@@ -402,3 +402,23 @@ t('a player that throws while opening reports an error instead of breaking', fun
     function (error) { answer = error; });
   assert.ok(answer instanceof Error);
 });
+
+t('a video that moves while the shade comes down for another stays behind it', function () {
+  var tv = fakeTv();
+  var events = recorder();
+  var p = playing(tv, events);
+  p.play('B');
+  tv.advance(player.FADE_MS);
+  var b = tv.handles[tv.handles.length - 1];
+  b.loaded();
+  p.play('C');
+  b.moves();
+  assert.strictEqual(tv.shades[tv.shades.length - 1], true);
+  assert.deepStrictEqual(events.log, ['started A']);
+  tv.advance(player.FADE_MS);
+  var c = tv.handles[tv.handles.length - 1];
+  c.loaded();
+  c.moves();
+  assert.deepStrictEqual(events.log, ['started A', 'started C']);
+  assert.strictEqual(tv.open_().length, 1);
+});

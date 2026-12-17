@@ -3,6 +3,7 @@ var t = require('./t');
 var createSettings = require('../app/js/settings').createSettings;
 var createMenu = require('../app/js/menu').createMenu;
 var texts = require('../app/js/texts');
+var STATIONS = require('../app/js/radio').STATIONS;
 
 function memoryStorage() {
   var items = {};
@@ -13,7 +14,7 @@ function memoryStorage() {
 }
 
 var CATALOG = {
-  format: 1,
+  format: 2,
   categories: [{ id: 'A', en: 'Cities', es: 'Ciudades' }, { id: 'B', en: 'Sea', es: 'Mar' }, { id: 'C', en: 'Space', es: 'Espacio' }],
   videos: []
 };
@@ -59,7 +60,7 @@ t('the rows come in the order of the design', function () {
   var s = setup();
   s.menu.open();
   assert.ok(s.menu.isOpen());
-  assert.deepStrictEqual(s.ids(), ['next', 'hide', 'categories', 'quality', 'clock', 'place', 'sleep', 'language', 'about', 'exit']);
+  assert.deepStrictEqual(s.ids(), ['next', 'hide', 'categories', 'quality', 'clock', 'place', 'length', 'sleep', 'music', 'language', 'about', 'exit']);
   assert.strictEqual(s.focused().id, 'next', 'focus starts at the top');
 });
 
@@ -67,8 +68,8 @@ t('showHidden only appears with hidden videos, with their count', function () {
   var s = setup();
   s.settings.set('hidden', ['X', 'Y', 'Z']);
   s.menu.open();
-  assert.deepStrictEqual(s.ids(), ['next', 'hide', 'categories', 'quality', 'clock', 'place', 'sleep', 'language', 'showHidden', 'about', 'exit']);
-  var row = s.menu.view().rows[8];
+  assert.deepStrictEqual(s.ids(), ['next', 'hide', 'categories', 'quality', 'clock', 'place', 'length', 'sleep', 'music', 'language', 'showHidden', 'about', 'exit']);
+  var row = s.menu.view().rows[10];
   assert.strictEqual(row.label, 'Mostrar ocultos (3)');
   s.goTo('showHidden');
   s.menu.press('choose');
@@ -99,14 +100,18 @@ t('choosing cycles quality, clock, place, sleep and language', function () {
   assert.strictEqual(choose('quality'), 'Automática');
   assert.strictEqual(choose('clock'), 'Encendido');
   assert.strictEqual(s.settings.get('clock'), true);
+  assert.strictEqual(choose('place'), 'Siempre');
+  assert.strictEqual(s.settings.get('place'), 'always');
   assert.strictEqual(choose('place'), 'No');
   assert.strictEqual(s.settings.get('place'), false);
+  assert.strictEqual(choose('place'), 'Unos segundos');
+  assert.strictEqual(s.settings.get('place'), true);
   assert.deepStrictEqual([choose('sleep'), choose('sleep'), choose('sleep'), choose('sleep')], ['30 min', '1 h', '2 h', 'Nunca']);
   assert.strictEqual(s.settings.get('sleep'), 0);
-  assert.strictEqual(choose('language'), 'English');
-  assert.strictEqual(s.settings.get('language'), 'en');
-  assert.strictEqual(s.focused().label, 'Language', 'the menu changes language at once');
-  assert.deepStrictEqual(s.emitted, ['quality', 'quality', 'display', 'display', 'sleep', 'sleep', 'sleep', 'sleep', 'display']);
+  assert.strictEqual(choose('language'), 'Português');
+  assert.strictEqual(s.settings.get('language'), 'pt');
+  assert.strictEqual(s.focused().label, 'Idioma', 'the menu changes language at once');
+  assert.deepStrictEqual(s.emitted, ['quality', 'quality', 'display', 'display', 'display', 'display', 'sleep', 'sleep', 'sleep', 'sleep', 'display']);
   assert.ok(s.menu.isOpen(), 'changing a value keeps the menu open');
 });
 
@@ -191,19 +196,87 @@ t('about shows app version, service version and quality in use', function () {
   assert.strictEqual(s.focused().id, 'about');
 });
 
-t('the menu speaks English when the TV is not in Spanish', function () {
-  var s = setup('fr');
+t('the menu speaks English when the app lacks the TV\'s language', function () {
+  var s = setup('ja');
   s.menu.open();
   assert.strictEqual(s.menu.view().rows[0].label, 'Next video');
   assert.strictEqual(s.menu.view().rows[3].value, 'Automatic');
 });
 
-t('every text exists in en and es', function () {
+t('every text exists in the six languages', function () {
+  assert.deepStrictEqual(Object.keys(texts.TEXTS), ['en', 'es', 'pt', 'fr', 'de', 'it']);
   var en = Object.keys(texts.TEXTS.en).sort();
-  var es = Object.keys(texts.TEXTS.es).sort();
-  assert.deepStrictEqual(es, en);
-  en.forEach(function (key) {
-    assert.ok(texts.text('en', key) && texts.text('es', key), key);
+  Object.keys(texts.TEXTS).forEach(function (language) {
+    assert.deepStrictEqual(Object.keys(texts.TEXTS[language]).sort(), en, language);
+    en.forEach(function (key) { assert.ok(texts.text(language, key), language + ' ' + key); });
   });
-  assert.strictEqual(texts.text('fr', 'next'), texts.text('en', 'next'), 'another language falls back to English');
+  assert.strictEqual(texts.text('ja', 'next'), texts.text('en', 'next'), 'another language falls back to English');
+});
+
+t('Language goes through the six, each with its own name', function () {
+  var s = setup('en');
+  s.menu.open();
+  s.goTo('language');
+  var seen = [];
+  for (var i = 0; i < 6; i++) { seen.push(s.focused().value); s.menu.press('choose'); }
+  assert.deepStrictEqual(seen, ['English', 'Español', 'Português', 'Français', 'Deutsch', 'Italiano']);
+  assert.strictEqual(s.settings.get('language'), 'en', 'and back');
+});
+
+t('the length of each video goes from whole to 10 minutes and back', function () {
+  var s = setup();
+  s.menu.open();
+  s.goTo('length');
+  assert.strictEqual(s.focused().label, 'Duración del video');
+  assert.strictEqual(s.focused().value, 'Completo');
+  function choose() { s.menu.press('choose'); return s.focused().value; }
+  assert.deepStrictEqual([choose(), choose(), choose(), choose(), choose(), choose()],
+    ['1 min', '2 min', '3 min', '5 min', '10 min', 'Completo']);
+  assert.deepStrictEqual(s.emitted, ['length', 'length', 'length', 'length', 'length', 'length']);
+});
+
+t('Music opens a page with Off and the ten stations', function () {
+  var s = setup();
+  s.menu.open();
+  s.goTo('music');
+  assert.strictEqual(s.focused().label, 'Música');
+  assert.strictEqual(s.focused().value, 'Apagada');
+  s.menu.press('choose');
+  var view = s.menu.view();
+  assert.strictEqual(view.title, 'Música');
+  assert.deepStrictEqual(view.rows.map(function (row) { return row.label; }), ['Apagada'].concat(
+    STATIONS.map(function (station) { return station.name; })));
+  assert.deepStrictEqual(view.rows.filter(function (row) { return row.value; }).map(function (row) { return row.id; }), ['off']);
+});
+
+t('choosing a station saves it, tells the app and returns to the main page', function () {
+  var s = setup();
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('jazz');
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), 'jazz');
+  assert.deepStrictEqual(s.emitted, ['music']);
+  assert.ok(s.menu.isOpen());
+  assert.strictEqual(s.focused().id, 'music');
+  assert.strictEqual(s.focused().value, 'Radio Swiss Jazz');
+  s.menu.press('choose');
+  assert.strictEqual(s.focused().id, 'jazz', 'the page opens on the chosen station');
+  assert.strictEqual(s.focused().value, true);
+  s.goTo('off');
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), 'off');
+});
+
+t('Back on the music page changes nothing and returns to Music', function () {
+  var s = setup();
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.menu.press('down');
+  s.menu.press('close');
+  assert.strictEqual(s.focused().id, 'music');
+  assert.strictEqual(s.settings.get('music'), 'off');
+  assert.deepStrictEqual(s.emitted, []);
 });
