@@ -28,6 +28,7 @@ html, body {
 #place { left: 80px; max-width: 1240px; }
 #clock { right: 80px; color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
 #place.shown { opacity: 1; transition-duration: 0.6s; }
+#place.gone { transition-duration: 0.3s; }
 #clock.shown { opacity: 1; }
 
 #offline {

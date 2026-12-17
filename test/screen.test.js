@@ -60,7 +60,7 @@ t('the place name shows for 5 s and then fades', function () {
   assert.deepStrictEqual(wait.run(), [5000], 'a new name restarts the 5 s');
   assert.strictEqual(doc.byId.place.className, '');
   view.place(null);
-  assert.strictEqual(doc.byId.place.className, '');
+  assert.strictEqual(doc.byId.place.className, 'gone');
 });
 
 t('splash, clock, offline and shade switch on and off', function () {
@@ -108,4 +108,12 @@ t('the menu panel draws its rows as plain text, with the focus marked', function
   assert.strictEqual(panel.children.length, 1, 'drawing again replaces the rows');
   view.menu(null);
   assert.strictEqual(panel.className, '');
+});
+
+t('a place name taken away leaves quickly, unlike the slow fade after 5 s', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  view.place('Over the bridge');
+  view.place(null);
+  assert.strictEqual(doc.byId.place.className, 'gone');
 });

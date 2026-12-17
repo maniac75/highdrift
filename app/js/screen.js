@@ -34,7 +34,8 @@
       place: function (text) {
         if (cancelPlace) cancelPlace();
         cancelPlace = null;
-        if (!text) { show('place', false); return; }
+        // Taken away (a change of video, the menu): quick, unlike the slow fade.
+        if (!text) { $('place').className = 'gone'; return; }
         $('place').textContent = text;
         show('place', true);
         cancelPlace = wait(PLACE_MS, function () {
