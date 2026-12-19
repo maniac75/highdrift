@@ -42,6 +42,13 @@ Yes, it was built with AI. It was also tested on two real TVs, by a real person,
 
 Tizen 5.0 and Tizen 10. See [docs/tv-results.md](docs/tv-results.md). Other versions may work but are not promised.
 
+## Support
+
+Highdrift is free. If you enjoy it, you can buy me a coffee:
+
+- ☕ [Buy me a coffee on Ko-fi](https://ko-fi.com/maniac75) (card or PayPal, no account needed)
+- ♥ [Sponsor on GitHub](https://github.com/sponsors/maniac75)
+
 ## License
 
 [MIT](LICENSE) for the code. The videos belong to Apple and are not part of this project. Highdrift is not affiliated with Apple or Samsung.
