@@ -3,7 +3,7 @@
   var TEXTS = {
     en: {
       title: 'Highdrift', next: 'Next video', categories: 'Categories',
-      quality: 'Quality', qualityAuto: 'Automatic', qualityHd: 'Normal', clock: 'Clock', on: 'On', off: 'Off',
+      quality: 'Quality', qualityAuto: '4K', qualityHd: '1080p', clock: 'Clock', on: 'On', off: 'Off',
       place: 'Place name', briefly: 'A few seconds', always: 'Always', no: 'No', sleep: 'Sleep timer', never: 'Never', language: 'Language',
       about: 'About', exit: 'Exit', appVersion: 'App version',
       serviceVersion: 'Service version', noService: 'Not running', qualityInUse: 'Quality in use', madeBy: 'Made by', repeat: 'Repeat video', website: 'Website', support: 'Support',
@@ -12,7 +12,7 @@
     },
     es: {
       title: 'Highdrift', next: 'Siguiente video', categories: 'Categorías',
-      quality: 'Calidad', qualityAuto: 'Automática', qualityHd: 'Normal', clock: 'Reloj', on: 'Encendido',
+      quality: 'Calidad', qualityAuto: '4K', qualityHd: '1080p', clock: 'Reloj', on: 'Encendido',
       off: 'Apagado', place: 'Nombre del lugar', briefly: 'Unos segundos', always: 'Siempre', no: 'No', sleep: 'Temporizador', never: 'Nunca',
       language: 'Idioma', about: 'Acerca de', exit: 'Salir',
       appVersion: 'Versión de la app', serviceVersion: 'Versión del servicio', noService: 'Sin servicio',
@@ -21,7 +21,7 @@
     },
     pt: {
       title: 'Highdrift', next: 'Próximo vídeo', categories: 'Categorias',
-      quality: 'Qualidade', qualityAuto: 'Automática', qualityHd: 'Normal', clock: 'Relógio', on: 'Ligado',
+      quality: 'Qualidade', qualityAuto: '4K', qualityHd: '1080p', clock: 'Relógio', on: 'Ligado',
       off: 'Desligado', place: 'Nome do lugar', briefly: 'Alguns segundos', always: 'Sempre', no: 'Não', sleep: 'Desligar em', never: 'Nunca',
       language: 'Idioma', about: 'Sobre', exit: 'Sair',
       appVersion: 'Versão do app', serviceVersion: 'Versão do serviço', noService: 'Sem serviço',
@@ -30,7 +30,7 @@
     },
     fr: {
       title: 'Highdrift', next: 'Vidéo suivante', categories: 'Catégories',
-      quality: 'Qualité', qualityAuto: 'Automatique', qualityHd: 'Normale', clock: 'Horloge', on: 'Activée',
+      quality: 'Qualité', qualityAuto: '4K', qualityHd: '1080p', clock: 'Horloge', on: 'Activée',
       off: 'Désactivée', place: 'Nom du lieu', briefly: 'Quelques secondes', always: 'Toujours', no: 'Non', sleep: 'Arrêt automatique', never: 'Jamais',
       language: 'Langue', about: 'À propos', exit: 'Quitter',
       appVersion: 'Version de l’app', serviceVersion: 'Version du service', noService: 'Inactif',
@@ -39,7 +39,7 @@
     },
     de: {
       title: 'Highdrift', next: 'Nächstes Video', categories: 'Kategorien',
-      quality: 'Qualität', qualityAuto: 'Automatisch', qualityHd: 'Normal', clock: 'Uhr', on: 'Ein', off: 'Aus',
+      quality: 'Qualität', qualityAuto: '4K', qualityHd: '1080p', clock: 'Uhr', on: 'Ein', off: 'Aus',
       place: 'Ortsname', briefly: 'Einige Sekunden', always: 'Immer', no: 'Nein', sleep: 'Sleep-Timer', never: 'Nie', language: 'Sprache',
       about: 'Info', exit: 'Beenden', appVersion: 'App-Version',
       serviceVersion: 'Dienstversion', noService: 'Nicht aktiv', qualityInUse: 'Aktuelle Qualität', madeBy: 'Erstellt von', repeat: 'Video wiederholen', website: 'Website', support: 'Spenden',
@@ -48,7 +48,7 @@
     },
     it: {
       title: 'Highdrift', next: 'Video successivo', categories: 'Categorie',
-      quality: 'Qualità', qualityAuto: 'Automatica', qualityHd: 'Normale', clock: 'Orologio', on: 'Attivato',
+      quality: 'Qualità', qualityAuto: '4K', qualityHd: '1080p', clock: 'Orologio', on: 'Attivato',
       off: 'Disattivato', place: 'Nome del luogo', briefly: 'Pochi secondi', always: 'Sempre', no: 'No', sleep: 'Spegnimento', never: 'Mai',
       language: 'Lingua', about: 'Informazioni', exit: 'Esci',
       appVersion: 'Versione dell’app', serviceVersion: 'Versione del servizio', noService: 'Non attivo',

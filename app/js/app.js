@@ -33,6 +33,9 @@
     var startedAt = null;  // when the video on screen began; null while it changes
     var onScreen = null;   // the last video that appeared: the next is chosen before it leaves
     var asked = null;      // the address the player was last asked for
+    var askedUhd = false;  // whether that address is the 4K one
+    var uhdOnScreen = null; // the quality of the video that appeared last; null before the first
+    var cancelQuality = null;
     var station = 'off';
     var sounding = null;   // the name of the station that is heard
 
@@ -67,6 +70,7 @@
         serviceUp = up;
         var uhd = wantsUhd();
         asked = address(video, uhd);
+        askedUhd = uhd;
         player.play(asked, { uhd: uhd });
       });
     }
@@ -83,6 +87,19 @@
     }
 
     // Choices in the menu come in quick taps; only the last one is worth preparing.
+    // The quality shows at once: once the taps end, the video on screen plays
+    // again in the quality chosen, unless it is already in it.
+    function changeQualitySoon() {
+      var token = playToken;
+      cancelQuality = cancel(cancelQuality);
+      cancelQuality = tv.wait(PREPARE_AFTER_MS, function () {
+        cancelQuality = null;
+        if (token !== playToken || offlineShown) return;
+        if (startedAt !== null && wantsUhd() !== uhdOnScreen) show(playlist.current());
+        else prepareNext();
+      });
+    }
+
     function prepareSoon() {
       var token = playToken;
       cancelPrepare = cancel(cancelPrepare);
@@ -94,6 +111,7 @@
 
     function started(url) {
       if (url !== asked) return;
+      uhdOnScreen = askedUhd;
       failures = 0;
       playlist.shown();
       cancelRetry = cancel(cancelRetry);
@@ -201,7 +219,7 @@
       menu = parts.createMenu(settings, catalog, {
         appVersion: parts.appVersion,
         serviceVersion: function () { return serviceUp ? parts.serviceVersion : null; },
-        qualityInUse: function () { return wantsUhd() ? 'uhd' : 'hd'; },
+        qualityInUse: function () { return (uhdOnScreen === null ? wantsUhd() : uhdOnScreen) ? 'uhd' : 'hd'; },
         wait: tv.wait
       }, chosen);
       show(playlist.current());
@@ -222,7 +240,7 @@
     function chosen(what) {
       if (what === 'next') show(playlist.next());
       else if (what === 'filter') { playlist.refilter(); prepareSoon(); }
-      else if (what === 'quality') prepareSoon();
+      else if (what === 'quality') changeQualitySoon();
       else if (what === 'length' || what === 'repeat') armLength(LENGTH_SETTLE_MS);
       else if (what === 'sleep') armSleep();
       else if (what === 'music') changeMusic();
@@ -298,6 +316,7 @@
       exiting = true;
       cancelRetry = cancel(cancelRetry);
       cancelPrepare = cancel(cancelPrepare);
+      cancelQuality = cancel(cancelQuality);
       cancelClock = cancel(cancelClock);
       cancelSleep = cancel(cancelSleep);
       leaveVideo();

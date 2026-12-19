@@ -451,11 +451,12 @@ t('holding the right arrow marks as seen only what was shown', function () {
   assert.strictEqual(w.settings.get('seen').length, 2);
 });
 
-t('quick changes of quality prepare the next video once, with the last choice', function () {
+t('quick changes of quality play the video on screen again once, in the last choice', function () {
   var w = world();
   w.app.start();
   w.starts();
-  var before = w.prepares.length;
+  var onScreen = w.lastPlay().url.replace(/_4K\.mov$/, '');
+  var plays = w.plays.length;
   w.app.key(OK);
   goTo(w, 'quality');
   w.app.key(OK);
@@ -463,10 +464,47 @@ t('quick changes of quality prepare the next video once, with the last choice', 
   w.app.key(OK);
   w.advance(200);
   w.app.key(OK);
-  assert.strictEqual(w.prepares.length, before, 'waits for the taps to end');
+  assert.strictEqual(w.plays.length, plays, 'waits for the taps to end');
   w.advance(1000);
-  assert.strictEqual(w.prepares.length, before + 1);
-  assert.strictEqual(w.prepares[before].uhd, false, 'HD, the last choice');
+  assert.strictEqual(w.plays.length, plays + 1);
+  assert.strictEqual(w.lastPlay().uhd, false, '1080p, the last choice');
+  assert.strictEqual(w.lastPlay().url.replace(/_2K\.mov$/, ''), onScreen, 'the same video');
+  var prepares = w.prepares.length;
+  w.starts();
+  assert.strictEqual(w.prepares.length, prepares + 1, 'then the next one is prepared');
+  assert.strictEqual(w.prepares[prepares].uhd, false);
+});
+
+t('taps that end on the quality on screen change nothing', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  var plays = w.plays.length;
+  w.app.key(OK);
+  goTo(w, 'quality');
+  w.app.key(OK);
+  w.app.key(OK);
+  w.advance(1000);
+  assert.strictEqual(w.plays.length, plays);
+});
+
+t('quality in use is the one on screen until the new one appears', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  goTo(w, 'quality');
+  w.app.key(OK);
+  goTo(w, 'about');
+  w.app.key(OK);
+  function inUse() { return w.screen.menu.rows.filter(function (row) { return row.id === 'qualityInUse'; })[0].value; }
+  assert.strictEqual(inUse(), '4K');
+  w.advance(1000);
+  w.starts();
+  w.app.key(BACK);
+  goTo(w, 'about');
+  w.app.key(OK);
+  assert.strictEqual(inUse(), '1080p');
 });
 
 t('a change of video or leaving drops the preparation that was waiting', function () {

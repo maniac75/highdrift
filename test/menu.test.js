@@ -79,10 +79,10 @@ t('choosing cycles quality, clock, place, sleep and language', function () {
   var s = setup();
   s.menu.open();
   function choose(id) { s.goTo(id); s.menu.press('choose'); return s.focused().value; }
-  assert.strictEqual(s.menu.view().rows[2].value, 'Automática');
-  assert.strictEqual(choose('quality'), 'Normal');
+  assert.strictEqual(s.menu.view().rows[2].value, '4K');
+  assert.strictEqual(choose('quality'), '1080p');
   assert.strictEqual(s.settings.get('quality'), 'hd');
-  assert.strictEqual(choose('quality'), 'Automática');
+  assert.strictEqual(choose('quality'), '4K');
   assert.strictEqual(choose('clock'), 'Encendido');
   assert.strictEqual(s.settings.get('clock'), true);
   assert.strictEqual(choose('place'), 'Siempre');
@@ -211,7 +211,7 @@ t('the menu speaks English when the app lacks the TV\'s language', function () {
   var s = setup('ja');
   s.menu.open();
   assert.strictEqual(s.menu.view().rows[0].label, 'Next video');
-  assert.strictEqual(s.menu.view().rows[2].value, 'Automatic');
+  assert.strictEqual(s.menu.view().rows[2].value, '4K');
 });
 
 t('every text exists in the six languages', function () {
