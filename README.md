@@ -13,7 +13,7 @@ The app reads the catalogue Apple publishes and plays the videos from Apple's se
 - Lets you choose how long each video plays: in full, or 1, 2, 3, 5 or 10 minutes.
 - Speaks English, Spanish, Brazilian Portuguese, French, German and Italian. The place names are Apple's; native speakers have not checked the menu in the last four.
 - Lets you repeat the video on screen: it plays again when it ends. Off every time the app opens.
-- Side menu on OK: next video, categories, quality (auto or HD), clock, place name, video length, repeat video, sleep timer, music, language, about (versions, maker and website), exit. Left and right arrows change video.
+- Side menu on OK: next video, categories, quality (auto or HD), clock, place name, video length, repeat video, sleep timer, music, language, about (versions, maker, website and Ko-fi), exit. Left and right arrows change video.
 - Keeps the TV's screen saver off while a video plays and turns it back on when it stops.
 - Says when it is offline and starts again by itself when the connection is back.
 
