@@ -2,7 +2,7 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '0.2.2';
+  var APP_VERSION = '0.2.3';
   var SERVICE_VERSION = '0.2.0';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
