@@ -179,7 +179,7 @@ t('closes after 10 s without keys', function () {
   assert.deepStrictEqual(s.elapse(), [], 'closing cancels the wait');
 });
 
-t('about shows app version, service version, quality in use and who made it', function () {
+t('about shows app version, service version, quality in use, who made it and where to support it', function () {
   var s = setup();
   s.menu.open();
   s.goTo('about');
@@ -188,22 +188,22 @@ t('about shows app version, service version, quality in use and who made it', fu
   assert.strictEqual(view.title, 'Acerca de');
   assert.deepStrictEqual(view.rows.map(function (row) { return [row.label, row.value]; }), [
     ['Versión de la app', '0.2.0'], ['Versión del servicio', '0.1.0'], ['Calidad en uso', '4K'],
-    ['Creada por', 'maniac75'], ['Web', 'maniac75.com']
+    ['Creada por', 'maniac75'], ['Web', 'maniac75.com'], ['Apoya', 'ko-fi.com/maniac75']
   ]);
   s.info.serviceVersion = function () { return null; };
   s.info.qualityInUse = function () { return 'hd'; };
-  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), ['0.2.0', 'Sin servicio', '1080p', 'maniac75', 'maniac75.com']);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), ['0.2.0', 'Sin servicio', '1080p', 'maniac75', 'maniac75.com', 'ko-fi.com/maniac75']);
   s.menu.press('close');
   assert.strictEqual(s.focused().id, 'about');
 });
 
-t('about names the maker in English too', function () {
+t('about names the maker and where to support it in English too', function () {
   var s = setup('en');
   s.menu.open();
   s.goTo('about');
   s.menu.press('choose');
   assert.deepStrictEqual(s.menu.view().rows.slice(3).map(function (row) { return [row.label, row.value]; }), [
-    ['Made by', 'maniac75'], ['Website', 'maniac75.com']
+    ['Made by', 'maniac75'], ['Website', 'maniac75.com'], ['Support', 'ko-fi.com/maniac75']
   ]);
 });
 

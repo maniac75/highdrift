@@ -76,7 +76,8 @@
         { id: 'serviceVersion', label: say('serviceVersion'), value: service || say('noService') },
         { id: 'qualityInUse', label: say('qualityInUse'), value: info.qualityInUse() === 'uhd' ? '4K' : '1080p' },
         { id: 'madeBy', label: say('madeBy'), value: 'maniac75' },
-        { id: 'website', label: say('website'), value: 'maniac75.com' }
+        { id: 'website', label: say('website'), value: 'maniac75.com' },
+        { id: 'support', label: say('support'), value: 'ko-fi.com/maniac75' }
       ];
     }
 
