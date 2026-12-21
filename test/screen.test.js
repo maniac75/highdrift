@@ -88,6 +88,24 @@ t('splash, clock, offline and shade switch on and off', function () {
   assert.strictEqual(doc.byId.shade.className, '');
 });
 
+t('the menu panel shows a picture under the rows when the view has one', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  view.menu({ title: 'Acerca de', rows: [{ id: 'support', label: 'Apoya', value: 'ko-fi.com/maniac75', focused: false }],
+    picture: 'kofi-qr.png' });
+  var last = doc.byId.menu.children[doc.byId.menu.children.length - 1];
+  assert.strictEqual(last.tagName, 'img');
+  assert.strictEqual(last.className, 'picture');
+  assert.strictEqual(last.src, 'kofi-qr.png');
+  view.menu({ title: 'Highdrift', rows: [], picture: null });
+  assert.strictEqual(doc.byId.menu.children.length, 1, 'no picture, nothing under the title');
+});
+
+t('the Ko-fi code ships with the app as a PNG', function () {
+  var data = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'kofi-qr.png'));
+  assert.strictEqual(data.slice(0, 8).toString('hex'), '89504e470d0a1a0a');
+});
+
 t('the menu panel draws its rows as plain text, with the focus marked', function () {
   var doc = fakeDocument();
   var view = screen.createScreen(doc, waits());

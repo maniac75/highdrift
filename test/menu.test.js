@@ -193,8 +193,10 @@ t('about shows app version, service version, quality in use, who made it and whe
   s.info.serviceVersion = function () { return null; };
   s.info.qualityInUse = function () { return 'hd'; };
   assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), ['0.2.0', 'Sin servicio', '1080p', 'maniac75', 'maniac75.com', 'ko-fi.com/maniac75']);
+  assert.strictEqual(view.picture, 'kofi-qr.png', 'a code to scan for the Ko-fi page');
   s.menu.press('close');
   assert.strictEqual(s.focused().id, 'about');
+  assert.strictEqual(s.menu.view().picture, null, 'only About shows it');
 });
 
 t('about names the maker and where to support it in English too', function () {

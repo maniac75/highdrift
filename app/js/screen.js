@@ -82,6 +82,12 @@
           line.appendChild(cell('value', value));
           panel.appendChild(line);
         });
+        if (view.picture) {
+          var picture = document.createElement('img');
+          picture.className = 'picture';
+          picture.src = view.picture;
+          panel.appendChild(picture);
+        }
         show('menu', true);
       }
     };

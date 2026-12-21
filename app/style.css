@@ -59,3 +59,7 @@ html, body {
 #menu .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #menu .value { margin-left: 24px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
 #menu .row.focused .value { color: #fff; }
+#menu .picture {
+  display: block; width: 216px; height: 216px; margin: 40px auto 0;
+  border: 16px solid #fff; border-radius: 12px;
+}

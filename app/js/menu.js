@@ -208,6 +208,7 @@
         clamp(list.length);
         return {
           title: title(),
+          picture: page === 'about' ? 'kofi-qr.png' : null,
           rows: list.map(function (row, i) {
             return { id: row.id, label: row.label, value: row.value === undefined ? null : row.value,
               focused: page !== 'about' && i === focus };
