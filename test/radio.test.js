@@ -200,10 +200,15 @@ t('a station of the directory plays whole, and is not opened again while it is o
 });
 
 t('the genres are tags of the directory, each with a name or a text', function () {
-  assert.strictEqual(radio.GENRES.length, 18);
+  assert.strictEqual(radio.GENRES.length, 26);
   assert.deepStrictEqual(radio.GENRES[3], { id: 'meditation', text: 'meditation' }, 'with the other calm ones');
-  assert.deepStrictEqual(radio.GENRES[10], { id: 'classic rock', name: 'Classic Rock' });
-  assert.deepStrictEqual(radio.GENRES[17], { id: 'christmas', text: 'christmas' });
+  assert.deepStrictEqual(radio.GENRES[12], { id: 'classic rock', name: 'Classic Rock' });
+  assert.deepStrictEqual(radio.GENRES[25], { id: 'christmas', text: 'christmas' });
+  assert.deepStrictEqual(radio.GENRES.map(function (genre) { return genre.id; }), ['ambient', 'chillout', 'lounge', 'meditation', 'jazz', 'blues', 'soul',
+    'classical', 'pop', 'top 40', 'kpop', 'rock', 'classic rock', 'indie', 'electronic', 'dance', 'hip hop', 'reggae', 'latin', 'reggaeton',
+    'country', '80s', '90s', '2000s', '2010s', 'christmas'], 'those of today beside the genre each came out of');
+  assert.deepStrictEqual(['top 40', 'kpop', 'indie', 'dance', 'hip hop', 'reggaeton', '2000s', '2010s'].map(function (id) { return radio.genreName(id); }),
+    ['Hits', 'K-Pop', 'Indie', 'Dance', 'Hip Hop', 'Reggaeton', '2000s', '2010s'], 'named the same in every language');
   radio.GENRES.forEach(function (genre) {
     assert.ok(/^[a-z0-9][a-z0-9 ]{0,29}$/.test(genre.id), genre.id);
     assert.ok(genre.name ? !genre.text : genre.text, genre.id);

@@ -108,7 +108,8 @@ t('a station of every genre is of none, a name is shown without its ornaments, a
     ]);
   });
   w.stations.list('jazz', function (list) {
-    assert.deepEqual(list.map(function (each) { return each.name; }), ['Radio Tres', 'Essex FM', '0 N - Smooth Jazz']);
+    assert.deepEqual(list.map(function (each) { return each.name; }), ['0 N - Smooth Jazz', 'Radio Tres', 'Essex FM'],
+      'a station that says the genre in its name is of it as much as one whose tags are mostly of it');
     done();
   });
 });
@@ -175,7 +176,7 @@ t('a station is listed under one genre only: the one most of its tags speak of',
   ];
   var w = world(function () { return JSON.stringify(all); });
   var found = {};
-  var genres = ['rock', 'classic rock', 'pop', '80s', '90s', 'ambient', 'chillout', 'lounge', 'meditation'];
+  var genres = ['rock', 'classic rock', 'pop', 'top 40', '80s', '90s', 'ambient', 'chillout', 'lounge', 'meditation'];
   (function next() {
     var genre = genres.shift();
     if (genre) {
@@ -185,11 +186,93 @@ t('a station is listed under one genre only: the one most of its tags speak of',
       });
       return;
     }
-    assert.deepEqual(found, { rock: [3, 12], 'classic rock': [4, 8, 15], pop: [1, 5, 16, 9], '80s': [2, 11], '90s': [10], ambient: [7, 20, 21],
+    assert.deepEqual(found, { rock: [3, 12], 'classic rock': [4, 8, 15], pop: [1, 9], 'top 40': [5, 16], '80s': [2, 11], '90s': [10], ambient: [7, 20, 21],
       chillout: [6], lounge: [], meditation: [17, 18, 19] },
       'one decade makes a station of that decade; several say only that it plays old music; classic rock is rock with that tag');
     done();
   })();
+});
+
+t('the genres of today: the hits of the day, hip hop, reggaeton, dance, indie, K-pop and the two decades of this century', function (done) {
+  var all = [
+    listed(1, { tags: 'hip hop,rap' }),
+    listed(2, { tags: 'pop,r&b,rap' }),
+    listed(3, { tags: 'reggaeton,latin' }),
+    listed(4, { tags: 'salsa,bachata' }),
+    listed(5, { tags: 'merengue bachata,reggaeton,urbano' }),
+    listed(6, { tags: 'dance,electro,house' }),
+    listed(7, { tags: 'techno,house' }),
+    listed(8, { tags: 'indie,indie pop,indie rock' }),
+    listed(9, { tags: 'alternative rock,classic rock,rock' }),
+    listed(10, { tags: '2000s' }),
+    listed(11, { tags: '2010s,pop' }),
+    listed(12, { tags: '2000s,2010s,pop' }),
+    listed(13, { tags: 'k-pop,pop' }),
+    listed(14, { tags: 'kpop' }),
+    listed(15, { tags: 'hits,pop,top 40' }),
+    listed(16, { tags: 'classic hits,pop' }),
+    listed(17, { tags: 'charts,hits,pop,top 40' }),
+    listed(18, { tags: 'hard rock,metal' }),
+    listed(19, { tags: 'hits' }),
+    listed(20, { tags: 'latin,latin urban,pop latino' }),
+    listed(21, { tags: 'trap' }),
+    listed(22, { tags: 'chr,dance,español,latin,latin music,latino,pop,pop latino,reggaeton,top 40,trap' }),
+    listed(23, { tags: 'alternative,rock' }),
+    listed(24, { name: 'Only Hits K-Pop', tags: 'pop,hits' })
+  ];
+  var w = world(function () { return JSON.stringify(all); });
+  var found = {};
+  var genres = ['hip hop', 'soul', 'latin', 'reggaeton', 'electronic', 'dance', 'rock', 'classic rock', 'indie', '2000s', '2010s', 'kpop',
+    'top 40', 'pop'];
+  (function next() {
+    var genre = genres.shift();
+    if (genre) {
+      w.stations.list(genre, function (list) {
+        found[genre] = list.map(function (each) { return /^Station/.test(each.name) ? Number(each.name.split(' ')[1]) : each.name; }).sort();
+        next();
+      });
+      return;
+    }
+    assert.deepEqual(found, { 'hip hop': [1, 2, 21], soul: [], latin: [4], reggaeton: [20, 22, 3, 5], electronic: [7], dance: [6], rock: [18],
+      'classic rock': [9], indie: [23, 8], '2000s': [10], '2010s': [11], kpop: [13, 14, 'Only Hits K-Pop'], 'top 40': [15, 17, 19], pop: [12, 16] },
+      'each station under one of them only');
+    done();
+  })();
+});
+
+t('hip hop is asked for as rap too, indie as alternative, and K-pop under its two spellings and by name', function (done) {
+  var w = world(function () { return '[]'; });
+  function asks() {
+    var made = w.asked.map(function (each) { return /[?&]((?:tag|name)=[^&]*)/.exec(each)[1]; }).sort();
+    w.asked = [];
+    return made;
+  }
+  w.stations.list('hip hop', function () {
+    assert.deepEqual(asks(), ['tag=hip%20hop', 'tag=rap']);
+    w.stations.list('indie', function () {
+      assert.deepEqual(asks(), ['tag=alternative', 'tag=indie']);
+      w.stations.list('kpop', function () {
+        assert.deepEqual(asks(), ['name=k-pop', 'name=kpop', 'tag=k-pop', 'tag=kpop']);
+        w.stations.list('top 40', function () {
+          assert.deepEqual(asks(), ['tag=top%2040']);
+          done();
+        });
+      });
+    });
+  });
+});
+
+t('reggaeton, as the latin genre it is a part of, lists the stations in Spanish and Portuguese with those of the viewer', function (done) {
+  var all = [listed(1, { tags: 'reggaeton', language: 'german' }), listed(2, { tags: 'reggaeton', language: 'spanish' }),
+    listed(3, { tags: 'reggaeton', language: 'portuguese' }), listed(4, { tags: 'reggaeton', language: 'english' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.stations.list('reggaeton', function (list) {
+    assert.deepEqual(list.map(function (each) { return each.name; }), ['Station 2', 'Station 3', 'Station 4', 'Station 1']);
+    w.stations.list('reggae', function (reggae) {
+      assert.deepEqual(reggae, [], 'reggaeton has the letters of reggae and is not it');
+      done();
+    });
+  }, 'fr');
 });
 
 t('a station that says meditation or reiki in its name is of meditation, whatever its tags, and is looked for by name too', function (done) {
@@ -350,18 +433,18 @@ t('with twenty stations heard from, those not heard from are not listed: they ma
   }, 30);
 });
 
-t('by itself it asks with the reader of songs, four seconds each', function (done) {
+t('by itself it asks with the reader of songs, four seconds each, and one that answered but was slow to say its song says nothing', function (done) {
   var asked = [];
   var real = createStations({
     resolve: function (found) { found(['a.api.radio-browser.info']); },
     get: function (host, path, secure, got) { got(null, JSON.stringify([listed(1), listed(2), listed(3)])); },
     readSong: function (url, said, options) {
-      asked.push(url + ' ' + options.timeoutMs + ' ' + options.web);
+      asked.push(url + ' ' + options.timeoutMs + ' ' + options.web + ' ' + JSON.stringify(options.late));
       said(/1$/.test(url) ? null : /2$/.test(url) ? '' : 'A - B');
     }
   });
   real.list('jazz', function (list) {
-    assert.deepEqual(asked, ['http://stream.example/1 4000 true', 'http://stream.example/2 4000 true', 'http://stream.example/3 4000 true'],
+    assert.deepEqual(asked, ['http://stream.example/1 4000 true ""', 'http://stream.example/2 4000 true ""', 'http://stream.example/3 4000 true ""'],
       'four seconds each, and only an answer a TV can play counts');
     assert.deepEqual(list.map(function (each) { return each.name; }), ['Station 3', 'Station 2']);
     done();
@@ -534,7 +617,111 @@ t('a search the directory does not answer lists nothing, and is asked again the 
   });
 });
 
-t('with the language of the menu, stations in it or in English go first, those that do not say next, the others only fill', function (done) {
+function numbered(list) { return list.map(function (each) { return /^Station \d+$/.test(each.name) ? Number(each.name.split(' ')[1]) : each.name; }); }
+
+t('a station in the language of the viewer goes before one that does not say its language, whether it says its song or not', function (done) {
+  var all = [listed(1, { tags: 'rock', language: 'english' }), listed(2, { tags: 'rock' }), listed(3, { tags: 'rock', language: 'english' }),
+    listed(4, { tags: 'rock,news,talk', language: 'english' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.says = function (url) { return /[14]$/.test(url) ? '' : 'A - B'; };
+  w.stations.list('rock', function (list) {
+    assert.deepEqual(numbered(list), [3, 1, 2, 4], 'those that say their song first among their like');
+    done();
+  }, 'es');
+});
+
+t('what a station does not say of its language, its country and the letters of its name do', function (done) {
+  var all = [
+    listed(1, { tags: 'rock', countrycode: 'TR' }),
+    listed(2, { tags: 'rock', countrycode: 'US' }),
+    listed(3, { tags: 'rock', countrycode: 'KE' }),
+    listed(4, { tags: 'rock', language: 'english,japanese', countrycode: 'JP' }),
+    listed(5, { tags: 'rock', language: 'english,french', countrycode: 'us' }),
+    listed(6, { name: '\u0420\u0410\u0414\u0418\u041e \u0412\u0410\u041d\u042f', tags: 'rock', language: 'english' }),
+    listed(7, { tags: 'rock', language: 'english', countrycode: 'RU' }),
+    listed(8, { tags: 'rock', language: 'english,hindi' }),
+    listed(9, { tags: 'rock', countrycode: 'BG' }),
+    listed(10, { tags: 'rock', countrycode: 'CL' }),
+    listed(11, { name: '\u65e5\u672c\u306e\u30b7\u30c6\u30a3\u30dd\u30c3\u30d7', tags: 'rock', countrycode: 'US' })
+  ];
+  var w = world(function () { return JSON.stringify(all); });
+  var cyrillic = '\u0420\u0410\u0414\u0418\u041e \u0412\u0410\u041d\u042f';
+  var kana = '\u65e5\u672c\u306e\u30b7\u30c6\u30a3\u30dd\u30c3\u30d7';
+  w.stations.list('rock', function (spanish) {
+    assert.deepEqual(numbered(spanish), [2, 5, 7, 10, 3, 8, 1, 4, cyrillic, 9, kana],
+      'the country says it for one that is silent or names two; a name in other letters is of another language');
+    w.stations.list('rock', function (russian) {
+      assert.deepEqual(numbered(russian), [2, 5, cyrillic, 7, 3, 8, 1, 4, 9, 10, kana]);
+      w.stations.list('rock', function (plain) {
+        assert.deepEqual(numbered(plain).length, 11, 'asked without a language, none is set apart');
+        done();
+      });
+    }, 'ru');
+  }, 'es');
+});
+
+t('a station that says a part of its genre in its name is of that part: Classic Rock, Dance, Indie', function (done) {
+  var all = [listed(1, { name: 'ROCK FM Classic Rock', tags: 'hard rock,metal,rock' }), listed(2, { name: 'LOS 40 DANCE', tags: 'electronic' }),
+    listed(3, { name: 'The Indie Radio', tags: 'rock' }), listed(4, { name: 'Radio Cuatro', tags: 'electronic' }), listed(5, { name: 'Radio Cinco', tags: 'rock' }),
+    listed(6, { name: 'Dance Jazz', tags: 'jazz' }),
+    listed(7, { name: 'DropZone', tags: 'dnb,drill,dubstep,edm,hardstyle,riddim,trap,various' })];
+  var w = world(function () { return JSON.stringify(all); });
+  var found = {};
+  var genres = ['rock', 'classic rock', 'indie', 'electronic', 'dance', 'jazz', 'hip hop'];
+  (function next() {
+    var genre = genres.shift();
+    if (genre) { w.stations.list(genre, function (list) { found[genre] = numbered(list); next(); }); return; }
+    assert.deepEqual(found, { rock: ['Radio Cinco'], 'classic rock': ['ROCK FM Classic Rock'], indie: ['The Indie Radio'], electronic: ['Radio Cuatro'],
+      dance: ['LOS 40 DANCE', 'DropZone'], jazz: ['Dance Jazz'], 'hip hop': [] }, 'a name moves a station inside its genre, never out of it');
+    done();
+  })();
+});
+
+t('the hits of the day are not those of a decade, nor of a station that calls itself classic, gold or oldies', function (done) {
+  var all = [listed(1, { tags: '1970s,top 40' }), listed(2, { name: 'Classic American Top 40', tags: 'top 40' }),
+    listed(3, { name: 'Gem Radio Gold', tags: 'hits,pop,top 40' }), listed(4, { tags: 'top 40' }), listed(5, { name: '100hitz - Top 40', tags: 'top 40,us' }),
+    listed(6, { name: 'All-Star Radio 70s', tags: 'hits' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.stations.list('top 40', function (hits) {
+    assert.deepEqual(numbered(hits), [4, '100hitz - Top 40']);
+    w.stations.list('pop', function (pop) {
+      assert.deepEqual(numbered(pop), ['Gem Radio Gold']);
+      done();
+    });
+  });
+});
+
+t('a station that only names the genre among many other things is left out, but when its name says the genre', function (done) {
+  var all = [listed(1, { name: '88.9 Noticias', tags: 'am,fm,news,talk,sports,rock,mexico,cdmx,radio,live' }),
+    listed(2, { name: 'Rock en Espa\u00f1ol', tags: 'am,fm,news,talk,sports,rock,mexico,cdmx,radio,live' }),
+    listed(3, { tags: 'rock,news,talk' }), listed(4, { tags: 'rock' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.stations.list('rock', function (list) {
+    assert.deepEqual(numbered(list), ['Rock en Espa\u00f1ol', 4, 3]);
+    done();
+  });
+});
+
+t('a station listed twice under names that differ in spaces or in how it is sent is listed once', function (done) {
+  var all = [listed(1, { name: 'FM4 | ORF | HQ' }), listed(2, { name: 'FM4 | ORF' }), listed(3, { name: 'Cuban Flow Radio' }),
+    listed(4, { name: 'CubanFlow Radio' }), listed(5, { name: 'Radio HD' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.stations.list('jazz', function (list) {
+    assert.deepEqual(list.map(function (each) { return each.name; }), ['FM4 | ORF', 'Cuban Flow Radio', 'Radio HD']);
+    done();
+  });
+});
+
+t('K-pop is Korean for every viewer', function (done) {
+  var all = [listed(1, { tags: 'kpop', language: 'german' }), listed(2, { tags: 'kpop', language: 'korean' }), listed(3, { tags: 'kpop', countrycode: 'KR' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.stations.list('kpop', function (list) {
+    assert.deepEqual(numbered(list), [2, 3, 1]);
+    done();
+  }, 'es');
+});
+
+t('with the language of the menu, stations in it or in English alone go first, those that do not say or name another too next, the others only fill', function (done) {
   var all = [
     listed(1, { tags: 'rock', language: 'german', languagecodes: 'de' }),
     listed(2, { tags: 'rock', language: 'hindi', languagecodes: 'hi' }),
@@ -544,20 +731,22 @@ t('with the language of the menu, stations in it or in English go first, those t
     listed(6, { tags: 'rock,news,talk', language: 'spanish', languagecodes: 'es' }),
     listed(7, { tags: 'rock', language: 'american english', languagecodes: '' }),
     listed(8, { tags: 'rock', language: 'german,english', languagecodes: 'de,en' }),
-    listed(9, { tags: 'rock', language: 'malayalam', languagecodes: '' })
+    listed(9, { tags: 'rock', language: 'malayalam', languagecodes: '' }),
+    listed(10, { tags: 'rock', language: 'english,hindi', languagecodes: 'en,hi' }),
+    listed(11, { tags: 'rock', language: '', languagecodes: 'en,hi' })
   ];
   var w = world(function () { return JSON.stringify(all); });
   function numbers(list) { return list.map(function (each) { return Number(each.name.split(' ')[1]); }); }
   w.stations.list('rock', function (spanish) {
-    assert.deepEqual(numbers(spanish), [4, 5, 7, 8, 3, 6, 1, 2, 9],
-      'its own and English, then the unsaid, then those less of the genre, and last the other languages');
+    assert.deepEqual(numbers(spanish), [4, 5, 7, 3, 8, 10, 11, 6, 1, 2, 9],
+      'its own and English, then the unsaid and those that name another language too, then those less of the genre, and last the other languages');
     assert.deepEqual(Object.keys(spanish[0]), ['id', 'name', 'url']);
     w.stations.list('rock', function (german) {
-      assert.deepEqual(numbers(german), [1, 4, 7, 8, 3, 2, 5, 9, 6]);
+      assert.deepEqual(numbers(german), [1, 4, 7, 8, 3, 10, 11, 2, 5, 9, 6]);
       w.stations.list('rock', function (plain) {
-        assert.deepEqual(numbers(plain), [1, 2, 3, 4, 5, 7, 8, 9, 6], 'asked without a language, none goes first');
+        assert.deepEqual(numbers(plain), [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 6], 'asked without a language, none goes first');
         w.stations.list('rock', function (unknown) {
-          assert.deepEqual(numbers(unknown), [1, 2, 3, 4, 5, 7, 8, 9, 6], 'nor with one the app does not have');
+          assert.deepEqual(numbers(unknown), [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 6], 'nor with one the app does not have');
           assert.strictEqual(w.asked.length, 3, 'a list is kept for each language');
           w.stations.list('rock', function (again) {
             assert.deepEqual(numbers(again), numbers(spanish));
@@ -790,6 +979,61 @@ t('the relay passes on the language the app asks a genre in', function (done) {
         get('/stations?lang=pt&tag=classic%20rock', null, function () {
           assert.deepEqual(asked, [['rock', 'es-ES'], ['rock', null], ['classic rock', 'pt']]);
           stop(done);
+        });
+      });
+    });
+  });
+});
+
+t('lists the stations in a language: the most listened that speak it, asked by the name the directory gives it', function (done) {
+  var all = [listed(1, { name: 'Uno', tags: 'news', language: 'spanish', countrycode: 'ES' }),
+    listed(2, { name: 'Dos', tags: 'rock', language: 'english,spanish', countrycode: 'US' }),
+    listed(3, { name: 'Tres', tags: 'pop', language: 'spanish', countrycode: 'MX' }),
+    listed(4, { name: 'Cuatro Muerta', tags: 'pop', language: 'spanish', countrycode: 'CL' })];
+  var w = world(function () { return JSON.stringify(all); });
+  w.says = function (url) { return /4$/.test(url) ? null : /1$/.test(url) ? '' : 'A - B'; };
+  w.stations.speaking('es', function (list) {
+    assert.deepEqual(w.asked, ['https://a.api.radio-browser.info/json/stations/search?language=spanish&languageExact=true&hidebroken=true&bitrateMax=192&order=clickcount&reverse=true&limit=200']);
+    assert.deepEqual(list.map(function (each) { return each.name; }), ['Uno', 'Tres', 'Dos'],
+      'the most listened first, song or not; one that speaks another language too, in a country of that other, goes last');
+    w.stations.speaking('es-ES', function (again) {
+      assert.strictEqual(again.length, 3);
+      assert.strictEqual(w.asked.length, 1, 'the same language is not asked twice, whatever its region');
+      w.stations.speaking('zh-TW', function () {
+        assert.ok(w.asked[1].indexOf('?language=chinese&languageExact=true&') > 0, w.asked[1]);
+        var left = 5;
+        ['', 'xx', 'spanish', 'es&limit=9', null].forEach(function (language) {
+          w.stations.speaking(language, function (none) {
+            assert.strictEqual(none, null);
+            if (--left) return;
+            assert.strictEqual(w.asked.length, 2, 'only a language the app has is asked about');
+            done();
+          });
+        });
+      });
+    });
+  });
+});
+
+t('the relay hands the app the stations in a language, and anew when asked so', function (done) {
+  var asked = [];
+  relayWith({
+    list: function (tag, got, language) { asked.push(['list', tag, language]); got([]); },
+    near: function (country, got) { got([]); },
+    speaking: function (language, got, fresh) { asked.push([language, fresh]); got(language === 'xx' ? null : [{ id: 'rb-' + ID, name: 'One', url: 'http://stream.example/1' }]); },
+    click: function () {}
+  }, function (get, stop) {
+    get('/stations?language=es', null, function (res, body) {
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepEqual(JSON.parse(body), { stations: [{ id: 'rb-' + ID, name: 'One', url: 'http://stream.example/1' }] });
+      get('/stations?language=pt-PT&fresh=1', null, function () {
+        get('/stations?language=xx', null, function (failed) {
+          assert.strictEqual(failed.statusCode, 502);
+          get('/stations?tag=jazz&lang=es', null, function () {
+            assert.deepEqual(asked, [['es', false], ['pt-PT', true], ['xx', false], ['list', 'jazz', 'es']],
+              'the language of the menu, sent with a genre, is not a list by language');
+            stop(done);
+          });
         });
       });
     });

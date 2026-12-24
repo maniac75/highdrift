@@ -2,8 +2,8 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '1.1.10';
-  var SERVICE_VERSION = '1.1.10';
+  var APP_VERSION = '1.1.15';
+  var SERVICE_VERSION = '1.1.15';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
   var LEFT_MS = 500;
@@ -367,6 +367,9 @@
         },
         search: relay.search,
         near: country ? near : null,
+        speaking: function (language, done, fresh) {
+          kept('language ' + language, function (got) { relay.speaking(language, got, fresh); }, done, fresh);
+        },
         wait: tv.wait
       };
       menu = parts.createMenu(settings, catalog, menuInfo, chosen);
@@ -647,7 +650,7 @@
       settings: HD.createSettings(storage, language),
       catalogStore: catalogStore,
       relay: relay,
-      lists: HD.createLists(storage, function () { return Date.now(); }),
+      lists: HD.createLists(storage, function () { return Date.now(); }, APP_VERSION),
       makePlayer: function (events) { return HD.createPlayer(samsung, events); },
       makeRadio: function (events) { return HD.createRadio(function () { return new Audio(); }, wait, events); },
       chosenStation: HD.chosenStation,

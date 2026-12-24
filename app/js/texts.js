@@ -10,7 +10,7 @@
       offline: 'No connection. Retrying…', length: 'Video length', whole: 'Full', music: 'Music',
       musicOff: 'Off', loading: 'Loading…', favourite: 'Favorite', favourites: 'Favorites', earlier: 'From version 1.0',
       noStations: 'No stations available', classical: 'Classical', electronic: 'Electronic', latin: 'Latin', reload: 'Reload list', clearSearches: 'Clear history', byName: 'By name', byTag: 'By tag', meditation: 'Meditation', christmas: 'Christmas', search: 'Search',
-      near: 'Near me'
+      near: 'Near me', byLanguage: 'By language'
     },
     es: {
       title: 'Highdrift', next: 'Siguiente video', categories: 'Categorías',
@@ -22,7 +22,7 @@
       length: 'Duración del video', whole: 'Completo', music: 'Música', musicOff: 'Apagada', loading: 'Cargando…',
       favourite: 'Favorita', favourites: 'Favoritas', earlier: 'De la versión 1.0', noStations: 'No hay radios disponibles',
       classical: 'Clásica', electronic: 'Electrónica', latin: 'Latina', reload: 'Recargar lista', clearSearches: 'Borrar historial', byName: 'Por nombre', byTag: 'Por etiqueta', meditation: 'Meditación', christmas: 'Navidad', search: 'Buscar',
-      near: 'Cerca de mí'
+      near: 'Cerca de mí', byLanguage: 'Por idioma'
     },
     pt: {
       title: 'Highdrift', next: 'Próximo vídeo', categories: 'Categorias',
@@ -33,7 +33,7 @@
       qualityInUse: 'Qualidade em uso', madeBy: 'Criado por', repeat: 'Repetir vídeo', website: 'Site', support: 'Apoie', offline: 'Sem conexão. Tentando de novo…',
       length: 'Duração do vídeo', whole: 'Completo', music: 'Música', musicOff: 'Desligada', loading: 'Carregando…',
       favourite: 'Favorita', favourites: 'Favoritas', earlier: 'Da versão 1.0', noStations: 'Nenhuma rádio disponível', classical: 'Clássica', electronic: 'Eletrônica', latin: 'Latina', reload: 'Recarregar lista', clearSearches: 'Limpar histórico', byName: 'Por nome', byTag: 'Por etiqueta', meditation: 'Meditação', christmas: 'Natal', search: 'Buscar',
-      near: 'Perto de mim'
+      near: 'Perto de mim', byLanguage: 'Por idioma'
     },
     fr: {
       title: 'Highdrift', next: 'Vidéo suivante', categories: 'Catégories',
@@ -44,7 +44,7 @@
       qualityInUse: 'Qualité utilisée', madeBy: 'Créée par', repeat: 'Répéter la vidéo', website: 'Site web', support: 'Soutenir', offline: 'Pas de connexion. Nouvel essai…',
       length: 'Durée des vidéos', whole: 'Complète', music: 'Musique', musicOff: 'Désactivée', loading: 'Chargement…',
       favourite: 'Favorite', favourites: 'Favorites', earlier: 'De la version 1.0', noStations: 'Aucune radio disponible', classical: 'Classique', electronic: 'Électronique', latin: 'Latino', reload: 'Recharger la liste', clearSearches: 'Effacer l’historique', byName: 'Par nom', byTag: 'Par étiquette', meditation: 'Méditation', christmas: 'Noël', search: 'Rechercher',
-      near: 'Près de moi'
+      near: 'Près de moi', byLanguage: 'Par langue'
     },
     de: {
       title: 'Highdrift', next: 'Nächstes Video', categories: 'Kategorien',
@@ -55,7 +55,7 @@
       offline: 'Keine Verbindung. Neuer Versuch…',
       length: 'Videodauer', whole: 'Vollständig', music: 'Musik', musicOff: 'Aus', loading: 'Wird geladen…',
       favourite: 'Favorit', favourites: 'Favoriten', earlier: 'Aus Version 1.0', noStations: 'Keine Sender verfügbar', classical: 'Klassik', electronic: 'Elektro', latin: 'Latin', reload: 'Liste neu laden', clearSearches: 'Verlauf löschen', byName: 'Nach Name', byTag: 'Nach Schlagwort', meditation: 'Meditation', christmas: 'Weihnachten', search: 'Suchen',
-      near: 'In meiner Nähe'
+      near: 'In meiner Nähe', byLanguage: 'Nach Sprache'
     },
     it: {
       title: 'Highdrift', next: 'Video successivo', categories: 'Categorie',
@@ -66,7 +66,7 @@
       qualityInUse: 'Qualità in uso', madeBy: 'Creata da', repeat: 'Ripeti video', website: 'Sito web', support: 'Sostieni', offline: 'Nessuna connessione. Nuovo tentativo…',
       length: 'Durata del video', whole: 'Intero', music: 'Musica', musicOff: 'Disattivata', loading: 'Caricamento…',
       favourite: 'Preferita', favourites: 'Preferite', earlier: 'Dalla versione 1.0', noStations: 'Nessuna radio disponibile', classical: 'Classica', electronic: 'Elettronica', latin: 'Latina', reload: 'Ricarica elenco', clearSearches: 'Cancella cronologia', byName: 'Per nome', byTag: 'Per etichetta', meditation: 'Meditazione', christmas: 'Natale', search: 'Cerca',
-      near: 'Vicino a me'
+      near: 'Vicino a me', byLanguage: 'Per lingua'
     },
     // ── added in 1.0.0 (the words of the stations in 1.1.0): written by machine, not yet read by native speakers ──
     'es-ES': {
@@ -77,7 +77,7 @@
       offline: 'Sin conexión. Reintentando…', length: 'Duración del vídeo', whole: 'Completo', music: 'Música', musicOff: 'Desactivada',
       loading: 'Cargando…', favourite: 'Favorita', favourites: 'Favoritas', earlier: 'De la versión 1.0', noStations: 'No hay radios disponibles',
       classical: 'Clásica', electronic: 'Electrónica', latin: 'Latina', reload: 'Recargar lista', clearSearches: 'Borrar historial', byName: 'Por nombre', byTag: 'Por etiqueta', meditation: 'Meditación', christmas: 'Navidad', search: 'Buscar',
-      near: 'Cerca de mí'
+      near: 'Cerca de mí', byLanguage: 'Por idioma'
     },
     'pt-PT': {
       title: 'Highdrift', next: 'Vídeo seguinte', categories: 'Categorias', quality: 'Qualidade', clock: 'Relógio', on: 'Ligado', off: 'Desligado',
@@ -87,7 +87,7 @@
       offline: 'Sem ligação. A tentar novamente…', length: 'Duração do vídeo', whole: 'Completo', music: 'Música', musicOff: 'Desligada',
       loading: 'A carregar…', favourite: 'Favorita', favourites: 'Favoritas', earlier: 'Da versão 1.0', noStations: 'Nenhuma rádio disponível',
       classical: 'Clássica', electronic: 'Eletrónica', latin: 'Latina', reload: 'Recarregar lista', clearSearches: 'Limpar histórico', byName: 'Por nome', byTag: 'Por etiqueta', meditation: 'Meditação', christmas: 'Natal', search: 'Procurar',
-      near: 'Perto de mim'
+      near: 'Perto de mim', byLanguage: 'Por idioma'
     },
     nl: {
       title: 'Highdrift', next: 'Volgende video', categories: 'Categorieën', quality: 'Kwaliteit', clock: 'Klok', on: 'Aan', off: 'Uit',
@@ -97,7 +97,7 @@
       offline: 'Geen verbinding. Opnieuw proberen…', length: 'Videolengte', whole: 'Volledig', music: 'Muziek', musicOff: 'Uit', loading: 'Laden…',
       favourite: 'Favoriet', favourites: 'Favorieten', earlier: 'Uit versie 1.0', noStations: 'Geen zenders beschikbaar', classical: 'Klassiek',
       electronic: 'Elektronisch', latin: 'Latin', reload: 'Lijst opnieuw laden', clearSearches: 'Geschiedenis wissen', byName: 'Op naam', byTag: 'Op tag', meditation: 'Meditatie', christmas: 'Kerst', search: 'Zoeken',
-      near: 'In de buurt'
+      near: 'In de buurt', byLanguage: 'Op taal'
     },
     ca: {
       title: 'Highdrift', next: 'Vídeo següent', categories: 'Categories', quality: 'Qualitat', clock: 'Rellotge', on: 'Activat', off: 'Desactivat',
@@ -107,7 +107,7 @@
       offline: 'Sense connexió. Reintentant…', length: 'Durada del vídeo', whole: 'Sencer', music: 'Música', musicOff: 'Desactivada',
       loading: 'Carregant…', favourite: 'Preferida', favourites: 'Preferides', earlier: 'De la versió 1.0', noStations: 'No hi ha ràdios disponibles',
       classical: 'Clàssica', electronic: 'Electrònica', latin: 'Llatina', reload: 'Torna a carregar la llista', clearSearches: 'Esborra l’historial', byName: 'Per nom', byTag: 'Per etiqueta', meditation: 'Meditació', christmas: 'Nadal', search: 'Cerca',
-      near: 'A prop meu'
+      near: 'A prop meu', byLanguage: 'Per idioma'
     },
     da: {
       title: 'Highdrift', next: 'Næste video', categories: 'Kategorier', quality: 'Kvalitet', clock: 'Ur', on: 'Til', off: 'Fra', place: 'Stednavn',
@@ -116,7 +116,7 @@
       repeat: 'Gentag video', website: 'Websted', support: 'Støt appen', offline: 'Ingen forbindelse. Prøver igen…', length: 'Videolængde',
       whole: 'Hele videoen', music: 'Musik', musicOff: 'Fra', loading: 'Indlæser…', favourite: 'Favorit', favourites: 'Favoritter',
       earlier: 'Fra version 1.0', noStations: 'Ingen stationer tilgængelige', classical: 'Klassisk', electronic: 'Elektronisk', latin: 'Latin', reload: 'Genindlæs liste', clearSearches: 'Ryd historik', byName: 'Efter navn', byTag: 'Efter tag', meditation: 'Meditation', christmas: 'Jul', search: 'Søg',
-      near: 'I nærheden'
+      near: 'I nærheden', byLanguage: 'Efter sprog'
     },
     no: {
       title: 'Highdrift', next: 'Neste video', categories: 'Kategorier', quality: 'Kvalitet', clock: 'Klokke', on: 'På', off: 'Av',
@@ -126,7 +126,7 @@
       length: 'Videolengde', whole: 'Hele videoen', music: 'Musikk', musicOff: 'Av', loading: 'Laster inn…', favourite: 'Favoritt',
       favourites: 'Favoritter', earlier: 'Fra versjon 1.0', noStations: 'Ingen stasjoner tilgjengelig', classical: 'Klassisk',
       electronic: 'Elektronisk', latin: 'Latin', reload: 'Last inn listen på nytt', clearSearches: 'Tøm historikk', byName: 'Etter navn', byTag: 'Etter tagg', meditation: 'Meditasjon', christmas: 'Jul', search: 'Søk',
-      near: 'I nærheten'
+      near: 'I nærheten', byLanguage: 'Etter språk'
     },
     sv: {
       title: 'Highdrift', next: 'Nästa video', categories: 'Kategorier', quality: 'Kvalitet', clock: 'Klocka', on: 'På', off: 'Av',
@@ -136,7 +136,7 @@
       offline: 'Ingen anslutning. Försöker igen…', length: 'Videolängd', whole: 'Hela', music: 'Musik', musicOff: 'Av', loading: 'Läser in…',
       favourite: 'Favorit', favourites: 'Favoriter', earlier: 'Från version 1.0', noStations: 'Inga stationer tillgängliga',
       classical: 'Klassiskt', electronic: 'Elektroniskt', latin: 'Latin', reload: 'Ladda om listan', clearSearches: 'Rensa historik', byName: 'Efter namn', byTag: 'Efter tagg', meditation: 'Meditation', christmas: 'Jul', search: 'Sök',
-      near: 'Nära mig'
+      near: 'Nära mig', byLanguage: 'Efter språk'
     },
     fi: {
       title: 'Highdrift', next: 'Seuraava video', categories: 'Kategoriat', quality: 'Laatu', clock: 'Kello', on: 'Päällä', off: 'Pois',
@@ -146,7 +146,7 @@
       offline: 'Ei yhteyttä. Yritetään uudelleen…', length: 'Videon kesto', whole: 'Koko video', music: 'Musiikki', musicOff: 'Pois',
       loading: 'Ladataan…', favourite: 'Suosikki', favourites: 'Suosikit', earlier: 'Versiosta 1.0', noStations: 'Ei asemia saatavilla',
       classical: 'Klassinen', electronic: 'Elektroninen', latin: 'Latino', reload: 'Lataa luettelo uudelleen', clearSearches: 'Tyhjennä historia', byName: 'Nimen mukaan', byTag: 'Tunnisteen mukaan', meditation: 'Meditaatio', christmas: 'Joulu', search: 'Haku',
-      near: 'Lähelläni'
+      near: 'Lähelläni', byLanguage: 'Kielen mukaan'
     },
     pl: {
       title: 'Highdrift', next: 'Następne wideo', categories: 'Kategorie', quality: 'Jakość', clock: 'Zegar', on: 'Włączone', off: 'Wyłączone',
@@ -156,7 +156,7 @@
       offline: 'Brak połączenia. Ponawianie…', length: 'Długość wideo', whole: 'Całe', music: 'Muzyka', musicOff: 'Wyłączona', loading: 'Ładowanie…',
       favourite: 'Ulubiona', favourites: 'Ulubione', earlier: 'Z wersji 1.0', noStations: 'Brak dostępnych stacji', classical: 'Klasyczna',
       electronic: 'Elektroniczna', latin: 'Latynoska', reload: 'Odśwież listę', clearSearches: 'Wyczyść historię', byName: 'Według nazwy', byTag: 'Według tagu', meditation: 'Medytacja', christmas: 'Boże Narodzenie', search: 'Szukaj',
-      near: 'W pobliżu'
+      near: 'W pobliżu', byLanguage: 'Według języka'
     },
     cs: {
       title: 'Highdrift', next: 'Další video', categories: 'Kategorie', quality: 'Kvalita', clock: 'Hodiny', on: 'Zapnuto', off: 'Vypnuto',
@@ -166,7 +166,7 @@
       offline: 'Bez připojení. Zkouším znovu…', length: 'Délka videa', whole: 'Celé', music: 'Hudba', musicOff: 'Vypnuto', loading: 'Načítání…',
       favourite: 'Oblíbená', favourites: 'Oblíbené', earlier: 'Z verze 1.0', noStations: 'Žádné stanice nejsou k dispozici',
       classical: 'Klasická', electronic: 'Elektronická', latin: 'Latinská', reload: 'Načíst seznam znovu', clearSearches: 'Vymazat historii', byName: 'Podle názvu', byTag: 'Podle štítku', meditation: 'Meditace', christmas: 'Vánoce', search: 'Hledat',
-      near: 'V okolí'
+      near: 'V okolí', byLanguage: 'Podle jazyka'
     },
     sk: {
       title: 'Highdrift', next: 'Ďalšie video', categories: 'Kategórie', quality: 'Kvalita', clock: 'Hodiny', on: 'Zapnuté', off: 'Vypnuté',
@@ -176,7 +176,7 @@
       offline: 'Bez pripojenia. Skúšam znova…', length: 'Dĺžka videa', whole: 'Celé', music: 'Hudba', musicOff: 'Vypnutá', loading: 'Načítava sa…',
       favourite: 'Obľúbená', favourites: 'Obľúbené', earlier: 'Z verzie 1.0', noStations: 'Žiadne stanice nie sú k dispozícii',
       classical: 'Klasická', electronic: 'Elektronická', latin: 'Latinská', reload: 'Znova načítať zoznam', clearSearches: 'Vymazať históriu', byName: 'Podľa názvu', byTag: 'Podľa štítku', meditation: 'Meditácia', christmas: 'Vianoce', search: 'Hľadať',
-      near: 'V okolí'
+      near: 'V okolí', byLanguage: 'Podľa jazyka'
     },
     hu: {
       title: 'Highdrift', next: 'Következő videó', categories: 'Kategóriák', quality: 'Minőség', clock: 'Óra', on: 'Be', off: 'Ki',
@@ -186,7 +186,7 @@
       offline: 'Nincs kapcsolat. Újrapróbálkozás…', length: 'Videó hossza', whole: 'Teljes', music: 'Zene', musicOff: 'Ki', loading: 'Betöltés…',
       favourite: 'Kedvenc', favourites: 'Kedvencek', earlier: 'Az 1.0-s verzióból', noStations: 'Nincs elérhető állomás', classical: 'Klasszikus',
       electronic: 'Elektronikus', latin: 'Latin', reload: 'Lista újratöltése', clearSearches: 'Előzmények törlése', byName: 'Név szerint', byTag: 'Címke szerint', meditation: 'Meditáció', christmas: 'Karácsony', search: 'Keresés',
-      near: 'A közelemben'
+      near: 'A közelemben', byLanguage: 'Nyelv szerint'
     },
     ro: {
       title: 'Highdrift', next: 'Videoclipul următor', categories: 'Categorii', quality: 'Calitate', clock: 'Ceas', on: 'Activat', off: 'Dezactivat',
@@ -196,7 +196,7 @@
       support: 'Susține', offline: 'Fără conexiune. Se reîncearcă…', length: 'Durata videoclipului', whole: 'Complet', music: 'Muzică',
       musicOff: 'Dezactivată', loading: 'Se încarcă…', favourite: 'Favorit', favourites: 'Favorite', earlier: 'Din versiunea 1.0',
       noStations: 'Niciun post disponibil', classical: 'Clasică', electronic: 'Electronică', latin: 'Latino', reload: 'Reîncarcă lista', clearSearches: 'Șterge istoricul', byName: 'După nume', byTag: 'După etichetă', meditation: 'Meditație', christmas: 'Crăciun', search: 'Căutare',
-      near: 'În apropiere'
+      near: 'În apropiere', byLanguage: 'După limbă'
     },
     hr: {
       title: 'Highdrift', next: 'Sljedeći video', categories: 'Kategorije', quality: 'Kvaliteta', clock: 'Sat', on: 'Uključeno', off: 'Isključeno',
@@ -206,7 +206,7 @@
       offline: 'Nema internetske veze. Ponovni pokušaj…', length: 'Trajanje videa', whole: 'Cijeli', music: 'Glazba', musicOff: 'Isključeno',
       loading: 'Učitavanje…', favourite: 'Favorit', favourites: 'Favoriti', earlier: 'Iz verzije 1.0', noStations: 'Nema dostupnih postaja',
       classical: 'Klasična', electronic: 'Elektronička', latin: 'Latino', reload: 'Ponovno učitaj popis', clearSearches: 'Izbriši povijest', byName: 'Po nazivu', byTag: 'Po oznaci', meditation: 'Meditacija', christmas: 'Božić', search: 'Traži',
-      near: 'U blizini'
+      near: 'U blizini', byLanguage: 'Po jeziku'
     },
     el: {
       title: 'Highdrift', next: 'Επόμενο βίντεο', categories: 'Κατηγορίες', quality: 'Ποιότητα', clock: 'Ρολόι', on: 'Ενεργό', off: 'Ανενεργό',
@@ -216,7 +216,7 @@
       offline: 'Χωρίς σύνδεση. Νέα προσπάθεια…', length: 'Διάρκεια βίντεο', whole: 'Ολόκληρο', music: 'Μουσική', musicOff: 'Ανενεργή',
       loading: 'Φόρτωση…', favourite: 'Αγαπημένο', favourites: 'Αγαπημένα', earlier: 'Από την έκδοση 1.0',
       noStations: 'Δεν υπάρχουν διαθέσιμοι σταθμοί', classical: 'Κλασική', electronic: 'Ηλεκτρονική', latin: 'Λάτιν', reload: 'Επαναφόρτωση λίστας', clearSearches: 'Διαγραφή ιστορικού', byName: 'Κατά όνομα', byTag: 'Κατά ετικέτα', meditation: 'Διαλογισμός', christmas: 'Χριστούγεννα', search: 'Αναζήτηση',
-      near: 'Κοντά μου'
+      near: 'Κοντά μου', byLanguage: 'Κατά γλώσσα'
     },
     tr: {
       title: 'Highdrift', next: 'Sonraki video', categories: 'Kategoriler', quality: 'Kalite', clock: 'Saat', on: 'Açık', off: 'Kapalı',
@@ -226,7 +226,7 @@
       offline: 'Bağlantı yok. Yeniden deneniyor…', length: 'Video süresi', whole: 'Tamamı', music: 'Müzik', musicOff: 'Kapalı',
       loading: 'Yükleniyor…', favourite: 'Favori', favourites: 'Favoriler', earlier: '1.0 sürümünden', noStations: 'Kullanılabilir istasyon yok',
       classical: 'Klasik', electronic: 'Elektronik', latin: 'Latin', reload: 'Listeyi yenile', clearSearches: 'Geçmişi temizle', byName: 'Ada göre', byTag: 'Etikete göre', meditation: 'Meditasyon', christmas: 'Noel', search: 'Ara',
-      near: 'Yakınımda'
+      near: 'Yakınımda', byLanguage: 'Dile göre'
     },
     ru: {
       title: 'Highdrift', next: 'Следующее видео', categories: 'Категории', quality: 'Качество', clock: 'Часы', on: 'Включено', off: 'Выключено',
@@ -236,7 +236,7 @@
       offline: 'Нет подключения. Повторная попытка…', length: 'Длина видео', whole: 'Полностью', music: 'Музыка', musicOff: 'Выключена',
       loading: 'Загрузка…', favourite: 'В избранном', favourites: 'Избранное', earlier: 'Из версии 1.0', noStations: 'Нет доступных станций',
       classical: 'Классика', electronic: 'Электроника', latin: 'Латино', reload: 'Обновить список', clearSearches: 'Очистить историю', byName: 'По названию', byTag: 'По тегу', meditation: 'Медитация', christmas: 'Рождество', search: 'Поиск',
-      near: 'Рядом со мной'
+      near: 'Рядом со мной', byLanguage: 'По языку'
     },
     uk: {
       title: 'Highdrift', next: 'Наступне відео', categories: 'Категорії', quality: 'Якість', clock: 'Годинник', on: 'Увімкнено', off: 'Вимкнено',
@@ -246,7 +246,7 @@
       offline: 'Немає з’єднання. Повторна спроба…', length: 'Тривалість відео', whole: 'Повністю', music: 'Музика', musicOff: 'Вимкнено',
       loading: 'Завантаження…', favourite: 'В обраному', favourites: 'Обране', earlier: 'З версії 1.0', noStations: 'Немає доступних станцій',
       classical: 'Класика', electronic: 'Електроніка', latin: 'Латино', reload: 'Оновити список', clearSearches: 'Очистити історію', byName: 'За назвою', byTag: 'За тегом', meditation: 'Медитація', christmas: 'Різдво', search: 'Пошук',
-      near: 'Поруч зі мною'
+      near: 'Поруч зі мною', byLanguage: 'За мовою'
     },
     he: {
       title: 'Highdrift', next: 'הסרטון הבא', categories: 'קטגוריות', quality: 'איכות', clock: 'שעון', on: 'פועל', off: 'כבוי', place: 'שם המקום',
@@ -255,7 +255,7 @@
       repeat: 'חזרה על הסרטון', website: 'אתר', support: 'תמיכה ביוצר', offline: 'אין חיבור. מנסה שוב…', length: 'אורך הסרטון', whole: 'מלא',
       music: 'מוזיקה', musicOff: 'כבוי', loading: 'טוען…', favourite: 'מועדף', favourites: 'מועדפים', earlier: 'מגרסה 1.0',
       noStations: 'אין תחנות זמינות', classical: 'קלאסית', electronic: 'אלקטרונית', latin: 'לטינית', reload: 'טען מחדש את הרשימה', clearSearches: 'נקה היסטוריה', byName: 'לפי שם', byTag: 'לפי תגית', meditation: 'מדיטציה', christmas: 'חג המולד', search: 'חיפוש',
-      near: 'קרוב אליי'
+      near: 'קרוב אליי', byLanguage: 'לפי שפה'
     },
     ar: {
       title: 'Highdrift', next: 'الفيديو التالي', categories: 'الفئات', quality: 'الجودة', clock: 'الساعة', on: 'تشغيل', off: 'إيقاف',
@@ -265,7 +265,7 @@
       offline: 'لا يوجد اتصال. جارٍ إعادة المحاولة…', length: 'مدة الفيديو', whole: 'كامل', music: 'الموسيقى', musicOff: 'إيقاف',
       loading: 'جارٍ التحميل…', favourite: 'مفضلة', favourites: 'المفضلة', earlier: 'من الإصدار 1.0', noStations: 'لا توجد محطات متاحة',
       classical: 'كلاسيكية', electronic: 'إلكترونية', latin: 'لاتينية', reload: 'إعادة تحميل القائمة', clearSearches: 'مسح السجل', byName: 'حسب الاسم', byTag: 'حسب الوسم', meditation: 'تأمل', christmas: 'عيد الميلاد', search: 'بحث',
-      near: 'بالقرب مني'
+      near: 'بالقرب مني', byLanguage: 'حسب اللغة'
     },
     hi: {
       title: 'Highdrift', next: 'अगला वीडियो', categories: 'श्रेणियाँ', quality: 'क्वालिटी', clock: 'घड़ी', on: 'चालू', off: 'बंद',
@@ -275,7 +275,7 @@
       offline: 'कनेक्शन नहीं है। फिर से कोशिश हो रही है…', length: 'वीडियो की अवधि', whole: 'पूरा', music: 'संगीत', musicOff: 'बंद',
       loading: 'लोड हो रहा है…', favourite: 'पसंदीदा', favourites: 'पसंदीदा सूची', earlier: 'संस्करण 1.0 से', noStations: 'कोई स्टेशन उपलब्ध नहीं',
       classical: 'शास्त्रीय', electronic: 'इलेक्ट्रॉनिक', latin: 'लैटिन', reload: 'सूची फिर से लोड करें', clearSearches: 'इतिहास मिटाएँ', byName: 'नाम से', byTag: 'टैग से', meditation: 'ध्यान', christmas: 'क्रिसमस', search: 'खोजें',
-      near: 'मेरे आस-पास'
+      near: 'मेरे आस-पास', byLanguage: 'भाषा से'
     },
     th: {
       title: 'Highdrift', next: 'วิดีโอถัดไป', categories: 'หมวดหมู่', quality: 'คุณภาพ', clock: 'นาฬิกา', on: 'เปิด', off: 'ปิด',
@@ -285,7 +285,7 @@
       offline: 'ไม่มีการเชื่อมต่อ กำลังลองใหม่…', length: 'ความยาววิดีโอ', whole: 'เต็ม', music: 'เพลง', musicOff: 'ปิด', loading: 'กำลังโหลด…',
       favourite: 'สถานีโปรด', favourites: 'รายการโปรด', earlier: 'จากเวอร์ชัน 1.0', noStations: 'ไม่มีสถานีที่ใช้ได้', classical: 'คลาสสิก',
       electronic: 'อิเล็กทรอนิกส์', latin: 'ละติน', reload: 'โหลดรายการใหม่', clearSearches: 'ล้างประวัติ', byName: 'ตามชื่อ', byTag: 'ตามแท็ก', meditation: 'ทำสมาธิ', christmas: 'คริสต์มาส', search: 'ค้นหา',
-      near: 'ใกล้ฉัน'
+      near: 'ใกล้ฉัน', byLanguage: 'ตามภาษา'
     },
     vi: {
       title: 'Highdrift', next: 'Video tiếp theo', categories: 'Danh mục', quality: 'Chất lượng', clock: 'Đồng hồ', on: 'Bật', off: 'Tắt',
@@ -295,7 +295,7 @@
       support: 'Ủng hộ', offline: 'Không có kết nối. Đang thử lại…', length: 'Thời lượng video', whole: 'Toàn bộ', music: 'Nhạc', musicOff: 'Tắt',
       loading: 'Đang tải…', favourite: 'Yêu thích', favourites: 'Danh sách yêu thích', earlier: 'Từ phiên bản 1.0', noStations: 'Không có đài nào',
       classical: 'Cổ điển', electronic: 'Điện tử', latin: 'Latin', reload: 'Tải lại danh sách', clearSearches: 'Xóa lịch sử', byName: 'Theo tên', byTag: 'Theo thẻ', meditation: 'Thiền', christmas: 'Giáng sinh', search: 'Tìm kiếm',
-      near: 'Gần tôi'
+      near: 'Gần tôi', byLanguage: 'Theo ngôn ngữ'
     },
     id: {
       title: 'Highdrift', next: 'Video berikutnya', categories: 'Kategori', quality: 'Kualitas', clock: 'Jam', on: 'Nyala', off: 'Mati',
@@ -305,7 +305,7 @@
       support: 'Dukung', offline: 'Tidak ada koneksi. Mencoba lagi…', length: 'Durasi video', whole: 'Penuh', music: 'Musik', musicOff: 'Mati',
       loading: 'Memuat…', favourite: 'Favorit', favourites: 'Daftar favorit', earlier: 'Dari versi 1.0', noStations: 'Tidak ada stasiun tersedia',
       classical: 'Klasik', electronic: 'Elektronik', latin: 'Latin', reload: 'Muat ulang daftar', clearSearches: 'Hapus riwayat', byName: 'Menurut nama', byTag: 'Menurut tag', meditation: 'Meditasi', christmas: 'Natal', search: 'Cari',
-      near: 'Di dekat saya'
+      near: 'Di dekat saya', byLanguage: 'Menurut bahasa'
     },
     ms: {
       title: 'Highdrift', next: 'Video seterusnya', categories: 'Kategori', quality: 'Kualiti', clock: 'Jam', on: 'Hidup', off: 'Mati',
@@ -315,7 +315,7 @@
       support: 'Sokong', offline: 'Tiada sambungan. Mencuba semula…', length: 'Tempoh video', whole: 'Penuh', music: 'Muzik', musicOff: 'Mati',
       loading: 'Memuatkan…', favourite: 'Kegemaran', favourites: 'Senarai kegemaran', earlier: 'Daripada versi 1.0', noStations: 'Tiada stesen tersedia',
       classical: 'Klasik', electronic: 'Elektronik', latin: 'Latin', reload: 'Muat semula senarai', clearSearches: 'Padam sejarah', byName: 'Mengikut nama', byTag: 'Mengikut tag', meditation: 'Meditasi', christmas: 'Krismas', search: 'Cari',
-      near: 'Berdekatan saya'
+      near: 'Berdekatan saya', byLanguage: 'Mengikut bahasa'
     },
     ja: {
       title: 'Highdrift', next: '次のビデオ', categories: 'カテゴリ', quality: '画質', clock: '時計', on: 'オン', off: 'オフ', place: '場所の名前', briefly: '数秒間',
@@ -323,7 +323,7 @@
       serviceVersion: 'サービスのバージョン', noService: '停止中', qualityInUse: '使用中の画質', madeBy: '作者', repeat: 'リピート再生', website: 'ウェブサイト', support: '支援',
       offline: '接続できません。再試行中…', length: '再生時間', whole: '全編', music: '音楽', musicOff: 'オフ', loading: '読み込み中…', favourite: 'お気に入り',
       favourites: 'お気に入り一覧', earlier: 'バージョン1.0の局', noStations: '利用できる局がありません', classical: 'クラシック', electronic: 'エレクトロニック', latin: 'ラテン', reload: 'リストを再読み込み', clearSearches: '履歴を消去', byName: '名前で', byTag: 'タグで', meditation: '瞑想', christmas: 'クリスマス', search: '検索',
-      near: '近くのラジオ'
+      near: '近くのラジオ', byLanguage: '言語で'
     },
     ko: {
       title: 'Highdrift', next: '다음 동영상', categories: '카테고리', quality: '화질', clock: '시계', on: '켬', off: '끔', place: '장소 이름', briefly: '몇 초간',
@@ -331,7 +331,7 @@
       serviceVersion: '서비스 버전', noService: '실행 중 아님', qualityInUse: '사용 중인 화질', madeBy: '제작자', repeat: '동영상 반복', website: '웹사이트', support: '후원',
       offline: '연결 없음. 다시 시도 중…', length: '동영상 길이', whole: '전체', music: '음악', musicOff: '끔', loading: '불러오는 중…', favourite: '즐겨찾기',
       favourites: '즐겨찾기 목록', earlier: '버전 1.0의 방송국', noStations: '이용 가능한 방송국이 없습니다', classical: '클래식', electronic: '일렉트로닉', latin: '라틴', reload: '목록 새로 고침', clearSearches: '기록 지우기', byName: '이름으로', byTag: '태그로', meditation: '명상', christmas: '크리스마스', search: '검색',
-      near: '내 주변'
+      near: '내 주변', byLanguage: '언어로'
     },
     'zh-CN': {
       title: 'Highdrift', next: '下一个视频', categories: '分类', quality: '画质', clock: '时钟', on: '开', off: '关', place: '地点名称', briefly: '几秒钟',
@@ -339,7 +339,7 @@
       noService: '未运行', qualityInUse: '当前画质', madeBy: '作者', repeat: '重复播放', website: '网站', support: '支持作者', offline: '无网络连接。正在重试…', length: '视频时长',
       whole: '完整', music: '音乐', musicOff: '关', loading: '正在加载…', favourite: '收藏', favourites: '收藏列表', earlier: '1.0 版的电台', noStations: '没有可用的电台',
       classical: '古典', electronic: '电子', latin: '拉丁', reload: '重新加载列表', clearSearches: '清除历史记录', byName: '按名称', byTag: '按标签', meditation: '冥想', christmas: '圣诞', search: '搜索',
-      near: '附近电台'
+      near: '附近电台', byLanguage: '按语言'
     },
     'zh-TW': {
       title: 'Highdrift', next: '下一部影片', categories: '類別', quality: '畫質', clock: '時鐘', on: '開啟', off: '關閉', place: '地點名稱', briefly: '幾秒鐘',
@@ -347,7 +347,7 @@
       noService: '未執行', qualityInUse: '目前畫質', madeBy: '作者', repeat: '重複播放', website: '網站', support: '贊助作者', offline: '沒有連線。正在重試…', length: '影片長度',
       whole: '完整', music: '音樂', musicOff: '關閉', loading: '載入中…', favourite: '收藏', favourites: '收藏清單', earlier: '1.0 版的電台', noStations: '沒有可用的電台',
       classical: '古典', electronic: '電子', latin: '拉丁', reload: '重新載入清單', clearSearches: '清除紀錄', byName: '依名稱', byTag: '依標籤', meditation: '冥想', christmas: '聖誕', search: '搜尋',
-      near: '附近電台'
+      near: '附近電台', byLanguage: '依語言'
     },
     'zh-HK': {
       title: 'Highdrift', next: '下一段影片', categories: '類別', quality: '畫質', clock: '時鐘', on: '開啟', off: '關閉', place: '地點名稱', briefly: '數秒',
@@ -355,7 +355,7 @@
       noService: '未執行', qualityInUse: '現時畫質', madeBy: '作者', repeat: '重複播放', website: '網站', support: '支持作者', offline: '沒有連線。正在重試…', length: '影片長度',
       whole: '完整', music: '音樂', musicOff: '關閉', loading: '正在載入…', favourite: '收藏', favourites: '收藏清單', earlier: '1.0 版的電台', noStations: '沒有可用的電台',
       classical: '古典', electronic: '電子', latin: '拉丁', reload: '重新載入清單', clearSearches: '清除紀錄', byName: '依名稱', byTag: '依標籤', meditation: '冥想', christmas: '聖誕', search: '搜尋',
-      near: '附近電台'
+      near: '附近電台', byLanguage: '依語言'
     }
   };
 

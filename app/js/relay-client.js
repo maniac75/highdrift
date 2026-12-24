@@ -103,6 +103,8 @@
       search: function (words, done, by) { stations(by === 'tag' ? 'tagged' : 'name', words, done); },
       // The most listened stations of a country, by its two letters.
       near: function (country, done, fresh) { stations('country', country, done, null, fresh); },
+      // The most listened stations in a language, by its code.
+      speaking: function (language, done, fresh) { stations('language', language, done, null, fresh); },
       // The directory asks to hear of each station a listener starts.
       chose: function (id) {
         if (!/^rb-/.test(String(id))) return;

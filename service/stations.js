@@ -33,14 +33,24 @@ var TRIES_MS = 6000;   // for all of them: the viewer is waiting
 // of its tags speak of, the earlier of these when two are even (a station tagged pop and rock
 // plays the hits of the day). 80s and 90s are told by the decade and have no words. A station
 // of Christmas, by its name or by a tag, is of Christmas and of nothing else.
+// What a station of the hits of the day is tagged with. "Hits" alone is of them; "classic hits"
+// and the like stay with pop.
+var HITS = /top ?40|top ?100|top hits|\bcharts?\b|\bchr\b|contemporary hit|current hits|today'?s hits|hot ac\b|hit ?radio|hit music|^hits$/;
 var GENRES = [
   { id: 'christmas', season: true },
   { id: '80s', decade: '80' },
   { id: '90s', decade: '90' },
-  { id: 'reggae', words: /reggae|\bdub\b|\bska\b|dancehall/ },
+  { id: '2000s', decade: '00' },
+  { id: '2010s', decade: '10' },
+  // Reggaeton has the letters of reggae and is not it.
+  { id: 'reggae', words: /reggae(?!t[o\u00f3]n)|\bdub\b|\bska\b|dancehall/ },
   { id: 'country', words: /country|americana|bluegrass|honky/ },
-  { id: 'latin', words: /latin|salsa|bachata|reggaeton|merengue|cumbia|tropical|bolero/, tongues: ['es', 'pt'] },
+  { id: 'latin', words: /latin|salsa|bachata|reggaeton|urban[oa]\b|merengue|cumbia|tropical|bolero/, tongues: ['es', 'pt'] },
+  // A part of latin, as classic rock is of rock.
+  { id: 'reggaeton', within: 'latin', words: /reggaeton|regueton|urban[oa]\b|latin urban|perreo|dembow|trap latino/, tongues: ['es', 'pt'] },
   { id: 'blues', words: /blues/ },
+  // Before soul: a station of rap and R&B is of hip hop. tags: what else the directory is asked for.
+  { id: 'hip hop', words: /hip[ -]?hop|\brap\b|\btrap\b|\bdrill\b|\bgrime\b|\burban\b/, unless: /latin/, tags: ['rap'] },
   { id: 'soul', words: /soul|r&b|rnb|\bfunk|motown/ },
   { id: 'jazz', words: /jazz|swing|bebop|bossa/ },
   { id: 'classical', words: /classical|klassik|opera|baroque|symphon|orchestra|chamber music/ },
@@ -53,13 +63,39 @@ var GENRES = [
   { id: 'meditation', words: /meditat|relax|sleep|new age|healing|yoga|\bzen\b|\bspa\b|reiki|mindful/, unless: /ambient|drone/,
     named: /meditat|\breiki\b/, names: ['meditation', 'reiki'] },
   { id: 'ambient', words: /ambient|drone/ },
-  { id: 'pop', words: /\bpop\b|hits|top ?40|charts?\b|adult contemporary/ },
-  { id: 'electronic', words: /electro|house|techno|trance|\bdance\b|\bedm\b|drum and bass|dubstep/ },
+  // The three of pop: a tag of K-pop or of the hits of the day speaks of that alone, and each goes
+  // before pop, which loses a tie with them. A station that says K-pop in its name is of K-pop.
+  { id: 'kpop', words: /k-?pop|korean pop/, named: /\bk-?pop\b/, names: ['kpop', 'k-pop'], tags: ['k-pop'], tongues: ['ko'] },
+  // fresh: of today. A station tagged with a decade, or that calls itself classic, is not.
+  { id: 'top 40', words: HITS, unless: /classic|oldies/, fresh: true },
+  { id: 'pop', words: /\bpop\b|hits|adult contemporary/, unless: new RegExp(HITS.source + '|k-?pop|korean pop') },
+  { id: 'electronic', words: /electro|house|techno|trance|\bdance\b|\bedm\b|\bdnb\b|drum (?:and|&|n|'n') bass|dubstep|hardstyle/ },
+  { id: 'dance', within: 'electronic', words: /\bdance\b|\bedm\b|\bclub\b|eurodance/ },
   { id: 'rock', words: /\brock\b|metal|punk|grunge|alternative|indie/ },
   // A part of another genre: its stations are those of that genre that carry such a tag.
-  { id: 'classic rock', within: 'rock', words: /classic rock|rock classics/ }
+  // The first of the parts of a genre that a station is of is its own: classic rock before indie.
+  { id: 'classic rock', within: 'rock', words: /classic rock|rock classics/ },
+  { id: 'indie', within: 'rock', words: /indie|alternative/, tags: ['alternative'] }
 ];
 var GENRE_IDS = GENRES.map(function (genre) { return genre.id; });
+// A name that says the station plays the music of another time.
+var STALE = /classic|oldies|\bgold\b|retro|nostalgi|\b(?:19)?[6-9]0(?:'?s|er)?\b/;
+// A station whose tags speak this little of a genre is not listed under it, but when its name says the genre.
+var FILLS = 0.2;
+// Where a station that does not say its language, or names two, is taken to speak one: the
+// countries of each language the app has, and under '-' those of a language it has not. A
+// country of several languages, or of many stations in English, is in none.
+var SPOKEN = { en: 'US GB AU CA IE NZ JM', es: 'ES MX AR CL CO PE VE EC UY PY BO CR PA DO GT HN SV NI CU PR', pt: 'BR PT', fr: 'FR',
+  de: 'DE AT', it: 'IT', nl: 'NL', da: 'DK', no: 'NO', sv: 'SE', fi: 'FI', pl: 'PL', cs: 'CZ', sk: 'SK', hu: 'HU', ro: 'RO MD', hr: 'HR',
+  el: 'GR CY', tr: 'TR', ru: 'RU BY KZ', uk: 'UA', he: 'IL', ar: 'EG SA MA DZ TN JO LB IQ SY LY SD YE', hi: 'IN', th: 'TH', vi: 'VN',
+  id: 'ID', ms: 'MY', ja: 'JP', ko: 'KR', zh: 'CN TW HK', '-': 'BG RS AL IR MK BA ME SI LT LV EE GE AM AZ UZ PK BD LK NP' };
+var SPEAKS = {};
+Object.keys(SPOKEN).forEach(function (code) { SPOKEN[code].split(' ').forEach(function (country) { SPEAKS[country] = code; }); });
+// The letters of a name, and the languages of the app written in them: a name in letters none of
+// the viewer's languages uses is of another language. The last are letters of no language the app has.
+var LETTERS = [[/[\u0400-\u04ff]/, ['ru', 'uk']], [/[\u0370-\u03ff]/, ['el']], [/[\u0590-\u05ff]/, ['he']], [/[\u0600-\u06ff]/, ['ar']],
+  [/[\u0900-\u097f]/, ['hi']], [/[\u0e00-\u0e7f]/, ['th']], [/[\u3040-\u30ff]/, ['ja']], [/[\u4e00-\u9fff]/, ['ja', 'zh']],
+  [/[\uac00-\ud7af]/, ['ko']], [/[\u0530-\u058f\u0700-\u08ff\u0980-\u0dff\u0e80-\u1dff]/, []]];
 // How the directory names the languages the app has. Whoever lists a station writes its
 // language as they like, and sometimes its code too.
 var TONGUES = {
@@ -70,6 +106,11 @@ var TONGUES = {
   th: /\bthai\b/, vi: /vietnam/, id: /indonesia/, ms: /\bmalay\b|melayu/, ja: /japanese/, ko: /korean/,
   zh: /chinese|mandarin|cantonese/
 };
+// The name the directory gives each of them: what it is asked for the stations in one.
+var NAMED = { en: 'english', es: 'spanish', pt: 'portuguese', fr: 'french', de: 'german', it: 'italian', nl: 'dutch', ca: 'catalan',
+  da: 'danish', no: 'norwegian', sv: 'swedish', fi: 'finnish', pl: 'polish', cs: 'czech', sk: 'slovak', hu: 'hungarian',
+  ro: 'romanian', hr: 'croatian', el: 'greek', tr: 'turkish', ru: 'russian', uk: 'ukrainian', he: 'hebrew', ar: 'arabic', hi: 'hindi',
+  th: 'thai', vi: 'vietnamese', id: 'indonesian', ms: 'malay', ja: 'japanese', ko: 'korean', zh: 'chinese' };
 // An address that is only a server: no path.
 var DOOR = /^https?:\/\/[^\/?#]+\/?$/i;
 // A tag that speaks of a decade: "80s", "1980s", "80er", "80's hits".
@@ -154,8 +195,11 @@ var HOW_SENT = /\s*[(\[][^)\]]*(\d\s*k(bps)?\b|\baac\b|\bmp3\b)[^)\]]*[)\]]?\s*$
 // The same without brackets: "128k mp3", "| 128 kbps".
 var HOW_SENT_BARE = /[\s|-]+\d+\s*k(bps|bit\/s)?(\s*(mp3|aac\+?))?\s*$/i;
 
+// And its quality after a bar: "| HQ".
+var HOW_GOOD = /\s*\|\s*(hq|hd|sd)\s*$/i;
+
 function clean(text) {
-  return String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(HOW_SENT, '').replace(HOW_SENT_BARE, '')
+  return String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(HOW_SENT, '').replace(HOW_SENT_BARE, '').replace(HOW_GOOD, '')
     .replace(/^[\s#*_.|>~=+!:-]+|[\s#*_|<~=+:-]+$/g, '').replace(/\s+/g, ' ').slice(0, MAX_NAME).replace(/ $/, '');
 }
 
@@ -168,7 +212,8 @@ function createStations(options) {
   var excluded = options.excluded || EXCLUDED;
   var readSong = options.readSong || song.readSong;
   // probe(url, done(what it plays)): a text, '' when it says nothing, null when it does not answer.
-  var probe = options.probe || function (url, done) { readSong(url, done, { timeoutMs: TRY_MS, web: true }); };
+  // A station that answered and was slow to say its song says nothing: it is not a dead one.
+  var probe = options.probe || function (url, done) { readSong(url, done, { timeoutMs: TRY_MS, web: true, late: '' }); };
   var wait = options.wait || function (ms, fn) {
     var timer = setTimeout(fn, ms);
     return function () { clearTimeout(timer); };
@@ -212,13 +257,27 @@ function createStations(options) {
     });
   }
 
-  // Whether a station speaks one of the languages wanted: 0 yes, 1 it does not say, 2 another.
-  function tongue(each, wanted) {
-    var names = String(each.language || '').toLowerCase();
-    var codes = String(each.languagecodes || '').toLowerCase().split(',')
-      .map(function (code) { return code.replace(/^\s+|\s+$/g, ''); }).filter(function (code) { return code; });
-    if (!/[^\s,]/.test(names) && !codes.length) return 1;
-    return wanted.some(function (code) { return codes.indexOf(code) >= 0 || TONGUES[code].test(names); }) ? 0 : 2;
+  // Whether a station speaks the languages wanted: 0 yes, 1 there is no telling, 2 another. A
+  // name in letters of another language settles it. Then what the station says: those languages
+  // alone, or none of them. One that says nothing, or names another language too ("english,
+  // hindi" is not what a viewer in English expects), is of the language of its country.
+  function tongue(each, wanted, name) {
+    function parts(text) {
+      return String(text || '').toLowerCase().split(',')
+        .map(function (part) { return part.replace(/^\s+|\s+$/g, ''); }).filter(function (part) { return part; });
+    }
+    var names = parts(each.language);
+    var codes = parts(each.languagecodes);
+    var home = SPEAKS[String(each.countrycode || '').toUpperCase()];
+    function known(said) { return wanted.some(function (code) { return TONGUES[code].test(said); }); }
+    function coded(code) { return wanted.indexOf(code) >= 0; }
+    if (LETTERS.some(function (letters) { return letters[0].test(name) && !letters[1].some(coded); })) return 2;
+    if (names.length || codes.length) {
+      if (!names.some(known) && !codes.some(coded)) return 2;
+      // The names say it when there are any: the codes are written less carefully.
+      if (names.length ? names.every(known) : codes.every(coded)) return 0;
+    }
+    return home === undefined ? 1 : coded(home) ? 0 : 2;
   }
 
   // Some stations give their own name, or a part of it, where the song goes.
@@ -232,7 +291,7 @@ function createStations(options) {
   // The genre the tags of a station speak of most, and how much of them: { genre, share }, or
   // null when they speak of none. One decade makes a station of that decade; several say only
   // that it plays old music, and then the decades are not counted.
-  function genreOf(tags) {
+  function genreOf(tags, name) {
     var decades = {};
     var others = [];
     var best = null;
@@ -246,13 +305,15 @@ function createStations(options) {
       var share;
       if (genre.season || genre.within) share = 0;
       else if (genre.decade) share = decades.length === 1 && decades[0] === genre.decade ? 1 : 0;
+      else if (genre.fresh && (decades.length || STALE.test(name || ''))) share = 0;
       else share = others.length ? others.filter(function (tag) {
         return genre.words.test(tag) && !(genre.unless && genre.unless.test(tag));
       }).length / others.length : 0;
       if (share > 0 && (!best || share > best.share)) best = { genre: genre.id, share: share };
     });
     GENRES.forEach(function (genre) {
-      if (best && genre.within === best.genre && others.some(function (tag) { return genre.words.test(tag); })) {
+      // A part of a genre, by a tag or by the name of the station: "Rock FM Classic Rock".
+      if (best && genre.within === best.genre && (others.some(function (tag) { return genre.words.test(tag); }) || genre.words.test(name || ''))) {
         best = { genre: genre.id, share: best.share };
       }
     });
@@ -266,8 +327,20 @@ function createStations(options) {
     var by = null;
     if (SEASONAL.test(name) || SEASONAL.test(tags.join(','))) return { genre: 'christmas', share: 1 };
     GENRES.forEach(function (genre) { if (!by && genre.named && genre.named.test(name.toLowerCase())) by = { genre: genre.id, share: 1 }; });
-    return by || genreOf(tags);
+    return by || genreOf(tags, name.toLowerCase());
   }
+
+  // Whether the name of a station says the genre, or the genre it is a part of.
+  function says(name, id) {
+    return GENRES.some(function (genre) {
+      var whole = genre.id === id && genre.within ? GENRES.filter(function (each) { return each.id === genre.within; })[0] : null;
+      if (genre.id !== id || !genre.words) return false;
+      return genre.words.test(name) && !(genre.unless && genre.unless.test(name)) || !!whole && whole.words.test(name);
+    });
+  }
+
+  // The same station is listed under names that differ in a space or a sign.
+  function plain(name) { return name.replace(/[\s\-_.,|:!'"()\[\]\/]+/g, ''); }
 
   // search, for what a search found: { words, by } with the words looked for, in small letters, and
   // where they were looked for: 'name' or 'tag'.
@@ -287,6 +360,7 @@ function createStations(options) {
       var url = String(each.url_resolved || '');
       var name = clean(each.name || '');
       var lower = name.toLowerCase();
+      var once = plain(lower) || lower;
       var tags = String(each.tags || '').toLowerCase().split(',')
         .map(function (tag) { return tag.replace(/^\s+|\s+$/g, ''); }).filter(function (tag) { return tag; });
       var own = !known ? { genre: genre, share: 1 } : genreBy(name, tags);
@@ -294,10 +368,12 @@ function createStations(options) {
       if (!own || own.genre !== genre || UNFIT.test(name)) return;
       if (!name || !/^https?:\/\/[^\/\s]+/i.test(url) || /\s/.test(url)) return;
       if (each.hls || !each.lastcheckok || CODECS.indexOf(String(each.codec).toUpperCase()) < 0) return;
-      if (urls[url] || names[lower]) return;
-      urls[url] = names[lower] = true;
-      var mostly = own.share >= MOSTLY;
-      var far = wanted ? tongue(each, wanted) : 0;
+      var named = known && says(lower, genre);
+      if (known && own.share < FILLS && !named) return;
+      if (urls[url] || names[once]) return;
+      urls[url] = names[once] = true;
+      var mostly = own.share >= MOSTLY || named;
+      var far = wanted ? tongue(each, wanted, name) : 0;
       // Outside the lists of a genre, the station says the one most of its tags are of, if there is one.
       var said = known ? null : genreBy(name, tags);
       // Those in a language of the viewer, then those that do not say theirs; in each, those mostly of
@@ -309,7 +385,7 @@ function createStations(options) {
           whole.test(lower);
       }
       ranks[far === 2 ? (mostly ? 4 : 5) : (mostly ? 0 : 2) + far].push({ id: 'rb-' + id, name: name, url: url, mostly: mostly,
-        far: far === 2, clicks: Number(each.clickcount) || 0, genre: said && said.share >= MOSTLY ? said.genre : '' });
+        far: far === 2, unsure: far === 1, clicks: Number(each.clickcount) || 0, genre: said && said.share >= MOSTLY ? said.genre : '' });
     });
     return [].concat.apply([], ranks).slice(0, TRIED);
   }
@@ -326,7 +402,9 @@ function createStations(options) {
     var over = false;
     var cancel = wait(TRIES_MS, finish);
     function finish() {
-      var groups = [[], [], [], [], [], [], [], [], [], [], [], []];
+      var groups = [];
+      var g;
+      for (g = 0; g < 18; g++) groups.push([]);
       var heard = 0;
       if (over) return;
       over = true;
@@ -335,10 +413,12 @@ function createStations(options) {
         var group = said[i] || plain && said[i] === '' ? 0 : said[i] === '' ? 1 : said[i] === undefined ? 2 : -1;
         if (group < 0) return;
         if (group < 2) heard++;
-        groups[group + (each.mostly ? 0 : 3) + (each.far ? 6 : 0)].push(each);
+        // Those of the genre first; among them those in a language of the viewer, then those there
+        // is no telling of; and in each, those that say their song. Another language is last.
+        groups[group + 3 * (each.far ? (each.mostly ? 4 : 5) : (each.mostly ? 0 : 2) + (each.unsure ? 1 : 0))].push(each);
       });
       // Those there was no time for may be dead: they only fill a list that would be short.
-      if (heard >= ENOUGH) groups[2] = groups[5] = groups[8] = groups[11] = [];
+      if (heard >= ENOUGH) for (g = 2; g < 18; g += 3) groups[g] = [];
       done((heard ? [].concat.apply([], groups) : stations).slice(0, LISTED));
     }
     function more() {
@@ -380,7 +460,7 @@ function createStations(options) {
     // The sort of an old Node may move equals about: their place settles it.
     all.sort(function (a, b) { return b.station.clicks - a.station.clicks || a.at - b.at; });
     return all.map(function (each) { return each.station; }).filter(function (each) {
-      var lower = each.name.toLowerCase();
+      var lower = plain(each.name.toLowerCase()) || each.name.toLowerCase();
       if (urls[each.url] || names[lower]) return false;
       urls[each.url] = names[lower] = true;
       return true;
@@ -443,7 +523,9 @@ function createStations(options) {
       if (typeof tag !== 'string' || !TAG.test(tag)) { setTimeout(function () { done(null); }, 0); return; }
       asks = ['tag=' + encodeURIComponent(tag)];
       GENRES.forEach(function (genre) {
-        if (genre.id === tag && genre.names) genre.names.forEach(function (name) { asks.push('name=' + encodeURIComponent(name)); });
+        if (genre.id !== tag) return;
+        (genre.tags || []).forEach(function (other) { asks.push('tag=' + encodeURIComponent(other)); });
+        (genre.names || []).forEach(function (name) { asks.push('name=' + encodeURIComponent(name)); });
       });
       if (TONGUES[base]) {
         wanted = [base, 'en'];
@@ -470,6 +552,14 @@ function createStations(options) {
       if (!code) { setTimeout(function () { done(null); }, 0); return; }
       gather('country ' + code, ['/json/stations/search?countrycode=' + code + '&hidebroken=true&bitrateMax=' + MAX_KBPS +
         '&order=clickcount&reverse=true&limit=' + ASKED], null, null, done, true, null, fresh);
+    },
+    // The most listened stations in a language of the app, by its code ("es", "pt-PT"): done as list does.
+    // One that speaks another language too, in a country of that other, goes last.
+    speaking: function (language, done, fresh) {
+      var base = typeof language === 'string' && /^[a-z]{2}(-[a-z]{2})?$/i.test(language) ? language.slice(0, 2).toLowerCase() : '';
+      if (!NAMED.hasOwnProperty(base)) { setTimeout(function () { done(null); }, 0); return; }
+      gather('language ' + base, ['/json/stations/search?language=' + NAMED[base] + '&languageExact=true&hidebroken=true&bitrateMax=' +
+        MAX_KBPS + '&order=clickcount&reverse=true&limit=' + ASKED], null, [base], done, true, null, fresh);
     },
     // Tells the directory that a listener started this station. done(true) when it heard.
     click: function (id, done) {

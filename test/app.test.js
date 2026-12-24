@@ -60,6 +60,7 @@ function world(options) {
     genres: [],
     searches: [],
     nearby: [],
+    spoken: [],
     typed: '',
     field: null,
     counted: [],
@@ -107,6 +108,7 @@ function world(options) {
       stations: function (genre, done, language, fresh) { w.genres.push({ genre: genre, done: done, language: language, fresh: fresh }); },
       search: function (words, done, by) { w.searches.push({ words: words, done: done, by: by }); },
       near: function (country, done, fresh) { w.nearby.push({ country: country, done: done, fresh: fresh }); },
+      speaking: function (language, done, fresh) { w.spoken.push({ language: language, done: done, fresh: fresh }); },
       chose: function (id) { w.counted.push(id); },
       ensure: function (done) { log.push('ensure'); done(w.up); },
       urlFor: function (url) {
@@ -1454,6 +1456,27 @@ t('a genre of the menu asks the relay for its stations, and the menu is drawn ag
   w.radioEvents.started(DIRECT);
   assert.strictEqual(w.screen.station, 'Jazz One');
   assert.strictEqual(lastSong(w).url, 'http://stream.example/one');
+});
+
+t('the stations in a language come through the lists the TV keeps, each language under its own name', function () {
+  var keys = [];
+  var w = world({ country: 'CL', lists: { get: function (key, ask, done, fresh) {
+    keys.push(fresh ? key + ' anew' : key);
+    ask(done);
+  } } });
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'tongues');
+  choose(w, 'tongue-es');
+  assert.deepStrictEqual(keys, ['language es']);
+  assert.deepStrictEqual(w.spoken.map(function (each) { return [each.language, each.fresh]; }), [['es', undefined]]);
+  w.spoken[0].done([DIRECT]);
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.label; }), ['Jazz One', 'Recargar lista']);
+  choose(w, 'reload');
+  assert.strictEqual(keys[1], 'language es anew');
+  assert.strictEqual(w.spoken[1].fresh, true, 'Reload asks the relay for a list made now');
 });
 
 t('the stations of a genre and of Near me come through the lists the TV keeps, each under its own name', function () {

@@ -12,7 +12,7 @@ var song = require('./song');
 var directory = require('./stations');
 
 var NAME = 'highdrift';
-var VERSION = '1.1.10';
+var VERSION = '1.1.15';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
@@ -466,8 +466,8 @@ function createRelay(options) {
   // The stations of a genre, and the word that the viewer chose one. Only for the app.
   function serveStations(req, res) {
     // ?tag= for the stations of a genre, with &lang= for the language of the menu; ?name= for those found by
-    // name and ?tagged= for those found by a tag; ?country= for those of a country.
-    var found = /[?&](tagged|tag|name|country)=([^&]+)/.exec(req.url);
+    // name and ?tagged= for those found by a tag; ?country= for those of a country; ?language= for those in a language.
+    var found = /[?&](tagged|tag|name|country|language)=([^&]+)/.exec(req.url);
     var searched = found && (found[1] === 'name' || found[1] === 'tagged');
     // &fresh=1: the list is made anew, though one is kept.
     var fresh = /[?&]fresh=1(?:&|$)/.test(req.url);
@@ -485,6 +485,7 @@ function createRelay(options) {
     }
     if (found[1] === 'tag') stations.list(wanted, hand, language ? language[1] : null, fresh);
     else if (searched) stations.search(wanted, hand, found[1] === 'tagged' ? 'tag' : 'name');
+    else if (found[1] === 'language') stations.speaking(wanted, hand, fresh);
     else stations.near(wanted, hand, fresh);
   }
 

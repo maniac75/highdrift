@@ -129,6 +129,28 @@ t('apostrophes and semicolons inside a title stay in it', function (done) {
   });
 });
 
+t('a station that sends its fields in the title gives the artist and the song, and nothing while it plays no song', function () {
+  var titleOf = require('../service/song').titleOf;
+  function said(text) { return titleOf(new Buffer("StreamTitle='" + text + "';StreamUrl='';", 'utf8')); }
+  assert.strictEqual(said('Tame Impala / Jennie - text="Dracula" song_spot="M" MediaBaseId="3164232" itunesTrackId="0" amgArtworkURL="https://i.example/a.jpg"'),
+    'Tame Impala / Jennie - Dracula');
+  assert.strictEqual(said('LA\'s #1 Hit Music Station - text="102.7 KIIS FM" song_spot="T" MediaBaseId="0" itunesTrackId="0"'), '',
+    'the name of the station between songs is no song');
+  assert.strictEqual(said('- text="Spot Block End" amgTrackId="9876543" length="00:00:00"'), '', 'nor the end of the advertisements');
+  assert.strictEqual(said('zc1289 - text="Breakfast Club" song_spot="T" spotInstanceId="-1" length="04:00:00"'), '', 'nor a programme');
+  assert.strictEqual(said('- text="Dracula" song_spot="M" MediaBaseId="1"'), 'Dracula', 'a song with no artist is its name');
+  assert.strictEqual(said('Dua Lipa - text="Houdini" song_spot="M" MediaBaseId="1" amgArtworkURL="https://i.exa'), 'Dua Lipa - Houdini', 'cut short too');
+  assert.strictEqual(said('The Band - Text me "soon"'), 'The Band - Text me "soon"', 'a song that only looks like it is left as it is');
+});
+
+t('a mark some stations put before the song is not shown', function () {
+  var titleOf = require('../service/song').titleOf;
+  function said(text) { return titleOf(new Buffer("StreamTitle='" + text + "';", 'utf8')); }
+  assert.strictEqual(said('ADWTAG_200000 - paris jackson - happiest day of my life'), 'paris jackson - happiest day of my life');
+  assert.strictEqual(said('ADWTAG_30000'), '', 'by itself it is no song');
+  assert.strictEqual(said('Adwtag - The Song'), 'Adwtag - The Song', 'a band of that name keeps it');
+});
+
 t('a title in the old Latin letters reads the same as one in UTF-8', function (done) {
   station(says("StreamTitle='Beyonc\u00e9 - D\u00e9j\u00e0 Vu';", 'binary'), function (old, closeOld) {
     song.readSong(old.url + '/', function (first) {
@@ -252,6 +274,37 @@ t('a station that refuses, never answers or sends no end of headers gives no tit
         }, { timeoutMs: 150 });
       });
     });
+  });
+});
+
+t('a station that answered and has not said its song when time is up says nothing to one who asks so; one that never answered still does not answer', function (done) {
+  // Sound, and no title yet.
+  station(function (asked, socket) {
+    socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['Content-Type: audio/mpeg', 'icy-metaint: 32']), sound(16)]));
+  }, function (slow, closeSlow) {
+    song.readSong(slow.url + '/', function (late) {
+      assert.strictEqual(late, '', 'it is there: it has only not said its song');
+      song.readSong(slow.url + '/', function (strict) {
+        assert.strictEqual(strict, null, 'to one who did not ask so, it did not answer in time');
+        closeSlow();
+        // Sent on to another address, which is slow to answer: a station behind several doors.
+        station(function (asked, socket, count) {
+          if (count === 1) socket.end(head('HTTP/1.1 302 Found', ['Location: /there']));
+        }, function (moved, closeMoved) {
+          song.readSong(moved.url + '/', function (sent) {
+            assert.strictEqual(sent, '', 'one that sent the asker on has answered too');
+            closeMoved();
+            station(function () {}, function (silent, closeSilent) {
+              song.readSong(silent.url + '/', function (none) {
+                assert.strictEqual(none, null, 'one that never said a word has not');
+                closeSilent();
+                done();
+              }, { timeoutMs: 150, late: '' });
+            });
+          }, { timeoutMs: 150, late: '' });
+        });
+      }, { timeoutMs: 150 });
+    }, { timeoutMs: 150, late: '' });
   });
 });
 

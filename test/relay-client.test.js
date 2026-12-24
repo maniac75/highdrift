@@ -294,6 +294,23 @@ t('asks the relay for the stations of a name', function () {
   assert.strictEqual(urls.pop(), 'http://127.0.0.1:18743/stations?tagged=hard%20rock', 'or of a tag');
 });
 
+t('asks the relay for the stations in a language', function () {
+  var list = [{ id: 'rb-11111111-2222-3333-4444-555555555555', name: 'One', url: 'http://stream.example/1' }];
+  var urls = [];
+  var on = tv(function (method, path) { return path === '/stations' ? JSON.stringify({ stations: list }) : OURS; });
+  var plain = on.env.request;
+  on.env.request = function (method, url, done, limit) { urls.push(url); plain(method, url, done, limit); };
+  var client = createRelayClient(on.env);
+  var got = [];
+  client.speaking('es', function (stations) { got.push(stations); });
+  on.run(10);
+  assert.deepEqual(got, [list]);
+  assert.strictEqual(urls.pop(), 'http://127.0.0.1:18743/stations?language=es');
+  client.speaking('pt', function () {}, true);
+  on.run(10);
+  assert.strictEqual(urls.pop(), 'http://127.0.0.1:18743/stations?language=pt&fresh=1', 'anew, whatever the relay kept');
+});
+
 t('asks the relay for the stations of a country', function () {
   var list = [{ id: 'rb-11111111-2222-3333-4444-555555555555', name: 'One', url: 'http://stream.example/1' }];
   var urls = [];

@@ -1,7 +1,8 @@
 // The lists of stations the TV keeps, so that a genre opened before shows at once. Making one
 // takes the relay some seconds: it asks the directory and listens to the stations. A kept list
 // is handed as it is; one older than six hours is asked for again behind it, for the next time,
-// and one older than a week is not shown.
+// and one older than a week is not shown. Neither is one kept by another version of the app,
+// which made its lists by other rules: an update would go on showing the old ones.
 (function (root) {
   var KEY = 'highdrift.lists';
   var FRESH_MS = 6 * 3600000;
@@ -22,8 +23,9 @@
     });
   }
 
-  // storage: getItem and setItem, as localStorage; now(): the time, in ms.
-  root.createLists = function (storage, now) {
+  // storage: getItem and setItem, as localStorage; now(): the time, in ms; version: that of the app.
+  root.createLists = function (storage, now, version) {
+    var by = version || '';
     var lists = {};
     var asking = {};
     var stored = null;
@@ -31,14 +33,14 @@
     if (stored && typeof stored === 'object' && !(stored instanceof Array)) {
       Object.keys(stored).forEach(function (key) {
         var each = stored[key];
-        var whole = each && typeof each.at === 'number' ? stations(each.stations) : [];
-        if (whole.length) lists[key] = { at: each.at, stations: whole };
+        var whole = each && typeof each.at === 'number' && (each.by || '') === by ? stations(each.stations) : [];
+        if (whole.length) lists[key] = { at: each.at, by: by, stations: whole };
       });
     }
 
     function keep(key, list) {
       var keys;
-      lists[key] = { at: now(), stations: stations(list) };
+      lists[key] = { at: now(), by: by, stations: stations(list) };
       keys = Object.keys(lists);
       if (keys.length > KEPT) delete lists[keys.sort(function (a, b) { return lists[a].at - lists[b].at; })[0]];
       try { storage.setItem(KEY, JSON.stringify(lists)); } catch (e) {}

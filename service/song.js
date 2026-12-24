@@ -23,21 +23,37 @@ function clean(text) {
   return text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
 }
 
+// Some stations send their fields where the title goes: artist - text="song" song_spot="M" and
+// many more. M marks music; anything else (the station's own name, a programme, the end of the
+// advertisements) is no song.
+function song(text) {
+  // A mark one station was seen to put before its titles ("ADWTAG_200000 - artist - song").
+  text = text.replace(/^ADWTAG_\d+(?:\s+-\s+|\s*$)/, '');
+  var found = /^(.*?)\s*-\s+text="([^"]*)"(?:\s+[A-Za-z_]+="|\s*$)/.exec(text);
+  if (!found) return text;
+  if (!/\ssong_spot="M"/.test(text)) return '';
+  return found[1] ? found[1] + ' - ' + found[2] : found[2];
+}
+
 // StreamTitle='...';StreamUrl='...'; with nothing escaped: the title ends where the next field begins.
 function titleOf(block) {
   var text = block.toString('utf8');
   if (text.indexOf('\ufffd') !== -1) text = block.toString('binary');
   var found = /StreamTitle='([\s\S]*?)';(?=Stream[A-Za-z]*=|\u0000|$)/.exec(text) ||
     /StreamTitle='([\s\S]*?)'(?:;|\u0000|$)/.exec(text);
-  return found ? clean(found[1]) : '';
+  return found ? clean(song(clean(found[1]))) : '';
 }
 
 // done(title): '' when the station says nothing, null when it could not be asked.
+// options.late: what to answer for a station that has answered (with sound, or by sending the
+// asker on to another address) and has not said its song when time is up. A station behind
+// several addresses takes a slow TV longer than that, and it is not a dead one.
 function readSong(address, done, options) {
   options = options || {};
   var finished = false;
   var socket = null;
-  var timer = setTimeout(function () { finish(null); }, options.timeoutMs || TIMEOUT_MS);
+  var alive = false;
+  var timer = setTimeout(function () { finish(alive && options.late !== undefined ? options.late : null); }, options.timeoutMs || TIMEOUT_MS);
 
   function finish(title) {
     if (finished) return;
@@ -100,7 +116,7 @@ function readSong(address, done, options) {
       // but the player of a TV does not take it for an answer.
       if (options.web && !/^HTTP\//.test(lines[0])) { finish(null); return; }
       if (code >= 300 && code < 400 && headers.location) {
-        if (hops) open(url.resolve(String(from), headers.location), hops - 1, true);
+        if (hops) { alive = true; open(url.resolve(String(from), headers.location), hops - 1, true); }
         else finish(null);
         return;
       }
@@ -109,6 +125,7 @@ function readSong(address, done, options) {
       if (headers['icy-metaint'] === undefined) { finish(''); return; }
       gap = Number(headers['icy-metaint']);
       if (!(gap > 0 && gap <= MAX_GAP_BYTES && gap === Math.floor(gap))) { finish(null); return; }
+      alive = true;
       take(all.slice(end + 4));
     }
 

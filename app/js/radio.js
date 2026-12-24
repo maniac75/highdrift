@@ -27,10 +27,12 @@
     { id: 'ambient', name: 'Ambient' }, { id: 'chillout', name: 'Chillout' }, { id: 'lounge', name: 'Lounge' },
     { id: 'meditation', text: 'meditation' },
     { id: 'jazz', name: 'Jazz' }, { id: 'blues', name: 'Blues' }, { id: 'soul', name: 'Soul' },
-    { id: 'classical', text: 'classical' }, { id: 'pop', name: 'Pop' }, { id: 'rock', name: 'Rock' },
-    { id: 'classic rock', name: 'Classic Rock' },
-    { id: 'electronic', text: 'electronic' }, { id: 'reggae', name: 'Reggae' }, { id: 'latin', text: 'latin' },
+    { id: 'classical', text: 'classical' }, { id: 'pop', name: 'Pop' }, { id: 'top 40', name: 'Hits' }, { id: 'kpop', name: 'K-Pop' },
+    { id: 'rock', name: 'Rock' }, { id: 'classic rock', name: 'Classic Rock' }, { id: 'indie', name: 'Indie' },
+    { id: 'electronic', text: 'electronic' }, { id: 'dance', name: 'Dance' }, { id: 'hip hop', name: 'Hip Hop' },
+    { id: 'reggae', name: 'Reggae' }, { id: 'latin', text: 'latin' }, { id: 'reggaeton', name: 'Reggaeton' },
     { id: 'country', name: 'Country' }, { id: '80s', name: '80s' }, { id: '90s', name: '90s' },
+    { id: '2000s', name: '2000s' }, { id: '2010s', name: '2010s' },
     { id: 'christmas', text: 'christmas' }
   ];
 

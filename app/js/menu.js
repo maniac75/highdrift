@@ -22,6 +22,7 @@
   // info: { appVersion, serviceVersion(), qualityInUse(), platform, address(url), wait(ms, fn) -> cancel,
   //   stations(genre, done(list or null), fresh), search(words, done(list or null), 'name' or 'tag'),
   //   near(done(list or null), fresh), or nothing in its place while the TV has not said its country;
+  //   speaking(language, done(list or null), fresh), for the stations in a language;
   //   fresh: the list is to be made anew }
   // emit: 'next'|'filter'|'quality'|'length'|'repeat'|'sleep'|'music'|'language'|'display'|'exit'|'closed', and
   //   'redraw' when a page changed by itself
@@ -33,8 +34,8 @@
     var mainFocus = 0;
     var musicFocus = 0;
     var lastList = null;   // the row of Music whose list was last opened
-    // The list of stations on the page 'stations': { id: 'earlier'|'favourites'|'search'|'near'|a genre, words, found },
-    // where words is what was searched for and found the stations that came: undefined while they are
+    // The list of stations on the page 'stations': { id: 'earlier'|'favourites'|'search'|'near'|'language'|a genre, words, found },
+    // where words is what was searched for, or the code of the language, and found the stations that came: undefined while they are
     // read, null when none came; by is where a search looked, 'name' or 'tag'. The page 'searches' has
     // the two ways of a search and those made before; 'search' is the one the words are typed on.
     var listed = null;
@@ -86,12 +87,31 @@
       if (settings.get('favourites').length) rows.push({ id: 'favourites', label: say('favourites'), value: arrow() });
       rows.push({ id: 'search', label: say('search'), value: arrow() });
       if (info.near) rows.push({ id: 'near', label: say('near'), value: arrow() });
+      if (info.speaking) rows.push({ id: 'tongues', label: say('byLanguage'), value: arrow() });
       rows = rows.concat(GENRES.map(function (genre) {
         return { id: 'genre-' + genre.id, label: genreName(genre), value: arrow() };
       }));
       // The ten stations the first version came with: kept for those who had chosen one.
       rows.push({ id: 'earlier', label: say('earlier'), value: arrow() });
       return rows;
+    }
+
+    // The languages a station may speak: each of the app's once, without its regions, that of the menu first.
+    function tongues() {
+      var mine = speech.languageParent(language().id);
+      var seen = {};
+      var all = [];
+      LANGUAGES.forEach(function (each) {
+        var code = speech.languageParent(each.id);
+        if (seen[code]) return;
+        seen[code] = true;
+        all.push({ code: code, name: code === 'zh' ? '\u4e2d\u6587' : each.name.replace(/\s*[(\uff08].*$/, '') });
+      });
+      return all.filter(function (each) { return each.code === mine; }).concat(all.filter(function (each) { return each.code !== mine; }));
+    }
+
+    function tongueRows() {
+      return tongues().map(function (each) { return { id: 'tongue-' + each.code, label: each.name, value: arrow() }; });
     }
 
     function musicText() {
@@ -118,7 +138,7 @@
     }
 
     function reloads(list) {
-      return list.id === 'near' || GENRES.some(function (genre) { return genre.id === list.id; });
+      return list.id === 'near' || list.id === 'language' || GENRES.some(function (genre) { return genre.id === list.id; });
     }
 
     // Search: its two ways, the searches made before, the last first, and the row that forgets them.
@@ -144,13 +164,15 @@
     function stationsTitle() {
       var genre = GENRES.filter(function (each) { return each.id === listed.id; })[0];
       if (listed.id === 'search') return listed.words;
+      if (listed.id === 'language') return tongues().filter(function (each) { return each.code === listed.words; })[0].name;
       return genre ? genreName(genre) : say(listed.id);
     }
 
     function openStations(id, words, by) {
       var mine = { id: id, words: words || null, by: by || null, found: undefined };
       if (page === 'music') musicFocus = focus;
-      lastList = id;
+      // The list of a language is reached through the row of the languages.
+      lastList = id === 'language' ? 'tongues' : id;
       listed = mine;
       // A list opens at its first station; the one playing is marked, wherever it is.
       page = 'stations';
@@ -176,6 +198,7 @@
       }
       if (mine.id === 'search') info.search(mine.words, got, mine.by);
       else if (mine.id === 'near') info.near(got, fresh);
+      else if (mine.id === 'language') info.speaking(mine.words, got, fresh);
       else info.stations(mine.id, got, fresh);
     }
 
@@ -234,6 +257,7 @@
       if (page === 'music') return musicRows();
       if (page === 'stations') return stationRows();
       if (page === 'searches') return searchRows();
+      if (page === 'tongues') return tongueRows();
       if (page === 'search') return [];
       if (page === 'language') return languageRows();
       return mainRows();
@@ -245,6 +269,7 @@
       if (page === 'music') return say('music');
       if (page === 'stations') return stationsTitle();
       if (page === 'searches') return say('search');
+      if (page === 'tongues') return say('byLanguage');
       if (page === 'search') return say(way === 'tag' ? 'byTag' : 'byName');
       if (page === 'language') return say('language');
       return say('title');
@@ -289,7 +314,15 @@
         listed = null;
         return;
       }
-      if (page === 'stations' || page === 'searches') {
+      if (page === 'stations' && listed.id === 'language') {
+        // Back to the languages, on the one whose stations were listed.
+        page = 'tongues';
+        focus = 0;
+        tongueRows().forEach(function (row, i) { if (row.id === 'tongue-' + listed.words) focus = i; });
+        listed = null;
+        return;
+      }
+      if (page === 'stations' || page === 'searches' || page === 'tongues') {
         page = 'music';
         focus = musicFocus;
         listed = null;
@@ -342,6 +375,11 @@
         musicFocus = focus;
         lastList = id;
         page = 'searches';
+        focus = 0;
+      } else if (id === 'tongues') {
+        musicFocus = focus;
+        lastList = id;
+        page = 'tongues';
         focus = 0;
       } else {
         openStations(id.replace(/^genre-/, ''));
@@ -456,6 +494,7 @@
           else if (page === 'categories') toggleCategory(list[focus].id);
           else if (page === 'music') chooseMusic(list[focus].id);
           else if (page === 'searches') chooseSearch(list[focus].id);
+          else if (page === 'tongues') openStations('language', list[focus].id.replace(/^tongue-/, ''));
           else if (page === 'stations') chooseStation(list[focus].id);
           else if (page === 'language') chooseLanguage(list[focus].id);
         }

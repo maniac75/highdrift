@@ -186,3 +186,41 @@ t('a list asked for anew that does not come leaves the kept one, and hands it', 
   w.asked[2](null);
   assert.strictEqual(w.got[2], null, 'with none kept there is nothing to hand');
 });
+
+// The app of another version made its lists by other rules: what it kept is not shown.
+function versioned(storage, version) {
+  var w = { at: 1000 * DAY, storage: storage, asked: [], got: [] };
+  w.lists = createLists(w.storage, function () { return w.at; }, version);
+  w.get = function () { w.lists.get('genre rock es', function (answer) { w.asked.push(answer); }, function (list) { w.got.push(list); }); };
+  return w;
+}
+
+t('a list kept by another version of the app is not shown: it is asked for like one nobody kept', function () {
+  var storage = memoryStorage();
+  var old = versioned(storage, '1.1.11');
+  old.get();
+  old.asked[0]([station(1)]);
+  var same = versioned(storage, '1.1.11');
+  same.get();
+  assert.strictEqual(same.asked.length, 0, 'the same version shows what it kept');
+  assert.deepStrictEqual(same.got, [[station(1)]]);
+  var next = versioned(storage, '1.1.12');
+  next.get();
+  assert.strictEqual(next.asked.length, 1, 'the next one asks');
+  assert.deepStrictEqual(next.got, [], 'and shows nothing of the old');
+  next.asked[0]([station(2)]);
+  assert.deepStrictEqual(next.got, [[station(2)]]);
+  var after = versioned(storage, '1.1.12');
+  after.get();
+  assert.deepStrictEqual(after.got, [[station(2)]], 'and keeps its own');
+  assert.strictEqual(JSON.stringify(storage.items).indexOf('Station 1'), -1, 'the old list is not kept any more');
+});
+
+t('a list kept before the lists said who made them is not shown either', function () {
+  var storage = memoryStorage();
+  storage.setItem(KEY, JSON.stringify({ 'genre rock es': { at: 1000 * DAY - HOUR, stations: [station(1)] } }));
+  var w = versioned(storage, '1.1.12');
+  w.get();
+  assert.strictEqual(w.asked.length, 1);
+  assert.deepStrictEqual(w.got, []);
+});
