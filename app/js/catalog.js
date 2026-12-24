@@ -2,7 +2,7 @@
 // Apple. A stored copy that is damaged or of another format counts as none.
 (function (root) {
   var KEY = 'highdrift.catalog';
-  var FORMAT = 2;
+  var FORMAT = 4;
 
   function playable(video) {
     return !!video && ['id', 'uhd', 'hd'].every(function (key) { return typeof video[key] === 'string'; });
@@ -10,11 +10,12 @@
 
   function usable(catalog) {
     return !!catalog && catalog.format === FORMAT && catalog.videos instanceof Array && catalog.videos.length > 0 &&
-      catalog.videos.every(playable) &&
+      catalog.videos.every(playable) && !!catalog.texts && !!catalog.texts.en && typeof catalog.texts.en === 'object' &&
       (catalog.categories === undefined || catalog.categories instanceof Array);
   }
 
-  // fetch(done(error, catalog)) asks the relay for /catalog.
+  // fetch(language, done(error, catalog)) asks the relay for /catalog in that
+  // language. The catalogue kept is the last one that came.
   root.createCatalogStore = function (storage, fetch) {
     function cached() {
       try {
@@ -27,8 +28,8 @@
 
     return {
       cached: cached,
-      refresh: function (callback) {
-        fetch(function (error, catalog) {
+      refresh: function (language, callback) {
+        fetch(language, function (error, catalog) {
           if (error || !usable(catalog)) {
             callback(error || new Error('not a catalogue'), cached());
             return;

@@ -15,13 +15,15 @@ function entries(assets) {
     version: 1,
     categories: [
       { id: 'CAT-B', localizedNameKey: 'CategoryB', preferredOrder: 1 },
-      { id: 'CAT-A', localizedNameKey: 'CategoryA', preferredOrder: 0 }
+      { id: 'CAT-A', localizedNameKey: 'CategoryA', preferredOrder: 0,
+        previewImage: 'https://sylvan.apple.com/Aerials/tok-1/snapshots/A_1.jpg' }
     ],
     assets: assets || [
       {
         id: 'V1', categories: ['CAT-A'], accessibilityLabel: 'Label one', pointsOfInterest: { 0: 'V1_0', 30: 'V1_30' },
         'url-4K-SDR': 'https://sylvan.apple.com/Aerials/2x/Videos/V1_4K.mov',
-        'url-1080-H264': 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K.mov'
+        'url-1080-H264': 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K.mov',
+        'url-1080-SDR': 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K_HEVC.mov'
       },
       {
         id: 'V2', categories: ['CAT-B'], accessibilityLabel: 'Label two', pointsOfInterest: {},
@@ -81,34 +83,98 @@ function withRelay(served, intercept, run, extra) {
   });
 }
 
-t('reads videos, categories and the six languages, English where one is missing', function () {
-  var catalog = parseCatalog(archive());
-  assert.strictEqual(catalog.format, 2);
+t('reads videos and categories, with their texts in English and in the language asked', function () {
+  var catalog = parseCatalog(archive(), 'es');
+  assert.strictEqual(catalog.format, 4);
+  assert.strictEqual(catalog.lang, 'es');
   assert.deepStrictEqual(catalog.categories, [
-    { id: 'CAT-A', en: 'Cities', es: 'Ciudades', pt: 'Cidades', fr: 'Villes', de: 'Städte', it: 'Cities' },
-    { id: 'CAT-B', en: 'Sea', es: 'Océano', pt: 'Sea', fr: 'Sea', de: 'Sea', it: 'Sea' }
+    { id: 'CAT-A', name: 'CategoryA', picture: 'https://sylvan.apple.com/Aerials/tok-1/snapshots/A_1.jpg' },
+    { id: 'CAT-B', name: 'CategoryB' }
   ]);
-  assert.deepStrictEqual(catalog.videos[0], {
-    id: 'V1', category: 'CAT-A',
-    uhd: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_4K.mov',
-    hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K.mov',
-    en: 'Over the bridge', es: 'Sobre el puente', pt: 'Sobre a ponte', fr: 'Au-dessus du pont', de: 'Über der Brücke',
-    it: 'Over the bridge'
+  assert.deepStrictEqual(catalog.videos, [
+    { id: 'V1', category: 'CAT-A', label: 'Label one', text: 'V1_0',
+      uhd: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_4K.mov',
+      hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K.mov',
+      light: 'https://sylvan.apple.com/Aerials/2x/Videos/V1_2K_HEVC.mov' },
+    { id: 'V2', category: 'CAT-B', label: 'Label two',
+      uhd: 'https://sylvan.apple.com/Aerials/2x/Videos/V2_4K.mov',
+      hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V2_2K.mov' }
+  ]);
+  assert.deepStrictEqual(catalog.texts, {
+    en: { CategoryA: 'Cities', CategoryB: 'Sea', V1_0: 'Over the bridge' },
+    es: { CategoryA: 'Ciudades', CategoryB: 'Océano', V1_0: 'Sobre el puente' }
   });
-  assert.strictEqual(catalog.videos[1].en, 'Label two', 'no point of interest: the label');
-  assert.strictEqual(catalog.videos[1].es, 'Label two');
+});
+
+t('English alone when it is asked, when nothing is asked or when Apple has no such language', function () {
+  ['en', undefined, 'xx', '../en', 'es_419'].forEach(function (language) {
+    var catalog = parseCatalog(archive(), language);
+    assert.strictEqual(catalog.lang, 'en', String(language));
+    assert.deepStrictEqual(Object.keys(catalog.texts), ['en'], String(language));
+  });
+});
+
+t('a text missing in a language is left out of it: the app shows the English one', function () {
+  var catalog = parseCatalog(archive(), 'fr');
+  assert.deepStrictEqual(catalog.texts.fr, { CategoryA: 'Villes', V1_0: 'Au-dessus du pont' });
+  assert.strictEqual(catalog.texts.en.CategoryB, 'Sea');
+});
+
+t('finds the folder of each language', function () {
+  var tables = { pt_BR: 'br', pt_PT: 'eu', es: 'spain', es_419: 'latin', zh_TW: 'taiwan', fr_CA: 'quebec', fr: 'france', no: 'norsk' };
+  var list = [{ name: 'entries.json', data: Buffer.from(JSON.stringify(entries())) },
+    { name: STRINGS + 'en.lproj/Localizable.nocache.strings', data: files.stringsPlist({ V1_0: 'english' }) }];
+  Object.keys(tables).forEach(function (folder) {
+    list.push({ name: STRINGS + folder + '.lproj/Localizable.nocache.strings', data: files.stringsPlist({ V1_0: tables[folder] }) });
+  });
+  var read = require('../service/catalog').openCatalog(files.tar(list));
+  [['pt', 'br'], ['pt-PT', 'eu'], ['es', 'latin'], ['es-ES', 'spain'], ['zh-TW', 'taiwan'], ['fr-CA', 'quebec'], ['fr', 'france'],
+    ['no', 'norsk'], ['en-GB', undefined]].forEach(function (row) {
+    var catalog = read(row[0]);
+    assert.strictEqual((catalog.texts[row[0]] || {}).V1_0, row[1], row[0]);
+    assert.strictEqual(catalog.texts.en.V1_0, 'english');
+  });
+});
+
+t('keeps the texts Apple times along the video, in order, and leaves out those without words', function () {
+  var assets = entries().assets;
+  assets[0].pointsOfInterest = { 100: 'V1_100', 0: 'V1_0', 30: 'V1_30', 45: 'NO_TEXT', bad: 'V1_30' };
+  var extra = {
+    en: { V1_0: 'Over the bridge', V1_30: 'Past the tower', V1_100: 'Out to sea', UNUSED: 'Nobody asks for this' },
+    es_419: { V1_0: 'Sobre el puente', V1_30: 'Junto a la torre', UNUSED: 'Nadie lo pide' }
+  };
+  var list = [{ name: 'entries.json', data: Buffer.from(JSON.stringify(entries(assets))) }];
+  Object.keys(extra).forEach(function (folder) {
+    list.push({ name: STRINGS + folder + '.lproj/Localizable.nocache.strings', data: files.stringsPlist(extra[folder]) });
+  });
+  var catalog = parseCatalog(files.tar(list), 'es');
+  assert.strictEqual(catalog.videos[0].text, 'V1_0');
+  assert.deepStrictEqual(catalog.videos[0].points, [{ at: 30, text: 'V1_30' }, { at: 100, text: 'V1_100' }]);
+  assert.strictEqual(catalog.videos[1].points, undefined, 'a video with one text carries no list');
+  assert.deepStrictEqual(catalog.texts.es, { V1_0: 'Sobre el puente', V1_30: 'Junto a la torre' }, 'only the texts in use');
+  assert.strictEqual(catalog.texts.en.UNUSED, undefined);
+  assert.strictEqual(catalog.categories[0].name, undefined, 'a category Apple gives no name for');
 });
 
 t('takes Spanish from es when es_419 is missing', function () {
-  var catalog = parseCatalog(archive({ noLatin: true }));
-  assert.strictEqual(catalog.categories[0].es, 'Ciudades (es)');
-  assert.strictEqual(catalog.videos[0].es, 'Sobre el puente (es)');
+  var catalog = parseCatalog(archive({ noLatin: true }), 'es');
+  assert.strictEqual(catalog.texts.es.CategoryA, 'Ciudades (es)');
+  assert.strictEqual(catalog.texts.es.V1_0, 'Sobre el puente (es)');
 });
 
 t('reads ASCII and UTF-16 strings', function () {
-  var catalog = parseCatalog(archive());
-  assert.strictEqual(catalog.categories[0].es, 'Ciudades');
-  assert.strictEqual(catalog.categories[1].es, 'Océano');
+  var catalog = parseCatalog(archive(), 'es');
+  assert.strictEqual(catalog.texts.es.CategoryA, 'Ciudades');
+  assert.strictEqual(catalog.texts.es.CategoryB, 'Océano');
+});
+
+t('a category picture counts only when it is on Apple\'s server', function () {
+  var changed = entries();
+  changed.categories[0].previewImage = 'https://elsewhere.example/A.jpg';
+  changed.categories[1].previewImage = 'http://sylvan.apple.com/Aerials/tok-1/snapshots/A_1.jpg';
+  var list = [{ name: 'entries.json', data: Buffer.from(JSON.stringify(changed)) }];
+  var catalog = parseCatalog(files.tar(list));
+  assert.deepStrictEqual(catalog.categories.map(function (category) { return category.picture; }), [undefined, undefined]);
 });
 
 t('skips a video without urls', function () {
@@ -187,12 +253,12 @@ t('cached() is null for damaged JSON or another format', function () {
   var never = function () { throw new Error('not asked'); };
   assert.strictEqual(createCatalogStore(memoryStorage(), never).cached(), null);
   assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{broken' }), never).cached(), null);
-  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":3,"videos":[]}' }), never).cached(), null);
-  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":2,"videos":[]}' }), never).cached(), null);
+  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":5,"videos":[]}' }), never).cached(), null);
+  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': '{"format":4,"videos":[]}' }), never).cached(), null);
   var good = parseCatalog(archive());
   var older = JSON.parse(JSON.stringify(good));
-  older.format = 1;
-  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': JSON.stringify(older) }), never).cached(), null, 'from 0.1.1');
+  older.format = 3;
+  assert.strictEqual(createCatalogStore(memoryStorage({ 'highdrift.catalog': JSON.stringify(older) }), never).cached(), null, 'from 0.2');
   var store = createCatalogStore(memoryStorage({ 'highdrift.catalog': JSON.stringify(good) }), never);
   assert.deepStrictEqual(store.cached(), good);
 });
@@ -201,7 +267,7 @@ t('a refresh keeps the new catalogue', function () {
   var good = parseCatalog(archive());
   var storage = memoryStorage();
   var answer = null;
-  createCatalogStore(storage, function (done) { done(null, good); }).refresh(function (error, catalog) {
+  createCatalogStore(storage, function (language, done) { done(null, good); }).refresh('es', function (error, catalog) {
     answer = [error, catalog];
   });
   assert.deepStrictEqual(answer, [null, good]);
@@ -212,10 +278,10 @@ t('a failed refresh keeps the cached catalog', function () {
   var good = parseCatalog(archive());
   var storage = memoryStorage({ 'highdrift.catalog': JSON.stringify(good) });
   var answers = [];
-  var store = createCatalogStore(storage, function (done) { done(new Error('offline')); });
-  store.refresh(function (error, catalog) { answers.push([error && error.message, catalog]); });
-  var bad = createCatalogStore(storage, function (done) { done(null, { format: 2, videos: [] }); });
-  bad.refresh(function (error, catalog) { answers.push([error && error.message, catalog]); });
+  var store = createCatalogStore(storage, function (language, done) { done(new Error('offline')); });
+  store.refresh('es', function (error, catalog) { answers.push([error && error.message, catalog]); });
+  var bad = createCatalogStore(storage, function (language, done) { done(null, { format: 4, videos: [] }); });
+  bad.refresh('es', function (error, catalog) { answers.push([error && error.message, catalog]); });
   assert.deepStrictEqual(answers, [['offline', good], ['not a catalogue', good]]);
   assert.deepStrictEqual(store.cached(), good);
 });
@@ -227,9 +293,9 @@ t('a storage that throws does not stop the refresh', function () {
     setItem: function () { throw new Error('full'); }
   };
   var answer = null;
-  var store = createCatalogStore(storage, function (done) { done(null, good); });
+  var store = createCatalogStore(storage, function (language, done) { done(null, good); });
   assert.strictEqual(store.cached(), null);
-  store.refresh(function (error, catalog) { answer = [error, catalog]; });
+  store.refresh('es', function (error, catalog) { answer = [error, catalog]; });
   assert.deepStrictEqual(answer, [null, good]);
 });
 
@@ -240,5 +306,76 @@ t('a stored catalogue with a damaged video counts as none', function () {
     stored.videos.push(damaged);
     var storage = memoryStorage({ 'highdrift.catalog': JSON.stringify(stored) });
     assert.strictEqual(createCatalogStore(storage, never).cached(), null, JSON.stringify(damaged));
+  });
+});
+
+t('a refresh asks for the catalogue in the language given', function () {
+  var asked = [];
+  var store = createCatalogStore(memoryStorage(), function (language, done) {
+    asked.push(language);
+    done(null, parseCatalog(archive(), language));
+  });
+  var got = [];
+  store.refresh('fr', function (error, catalog) { got.push(catalog.lang); });
+  store.refresh('es', function (error, catalog) { got.push(catalog.lang); });
+  assert.deepStrictEqual(asked, ['fr', 'es']);
+  assert.deepStrictEqual(got, ['fr', 'es']);
+  assert.strictEqual(store.cached().lang, 'es', 'the last one is the one kept');
+});
+
+t('a stored catalogue without English texts counts as none', function () {
+  var never = function () { throw new Error('not asked'); };
+  [undefined, null, 'text', {}, { es: {} }, { en: 'text' }].forEach(function (texts) {
+    var stored = parseCatalog(archive());
+    stored.texts = texts;
+    var storage = memoryStorage({ 'highdrift.catalog': JSON.stringify(stored) });
+    assert.strictEqual(createCatalogStore(storage, never).cached(), null, JSON.stringify(texts));
+  });
+});
+
+t('/catalog?lang= gives that language, from one download for all of them', function (done) {
+  var served = {};
+  served[TAR_PATH] = archive();
+  withRelay(served, null, function (apple, port, end) {
+    get(port, '/catalog?lang=es', function (res, body) {
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(JSON.parse(body).lang, 'es');
+      assert.strictEqual(JSON.parse(body).texts.es.V1_0, 'Sobre el puente');
+      get(port, '/catalog?lang=fr', function (french, frenchBody) {
+        assert.strictEqual(JSON.parse(frenchBody).texts.fr.V1_0, 'Au-dessus du pont');
+        get(port, '/catalog?lang=%2e%2e/en&x=1', function (odd, oddBody) {
+          assert.strictEqual(odd.statusCode, 200);
+          assert.strictEqual(JSON.parse(oddBody).lang, 'en', 'anything that is no language: English');
+          assert.deepStrictEqual(apple.requests.map(function (r) { return r.url; }), [TAR_PATH]);
+          end(done);
+        });
+      });
+    });
+  });
+});
+
+t('a category picture passes through, and only from the folder of pictures', function (done) {
+  var served = {};
+  var picture = '/Aerials/tok-1/snapshots/A_1.jpg';
+  served[picture] = Buffer.from('a picture');
+  served['/Aerials/tok-1/other/A_1.jpg'] = Buffer.from('not for the app');
+  served['/Aerials/tok-1/snapshots/A_1.png'] = Buffer.from('not for the app');
+  withRelay(served, null, function (apple, port, end) {
+    get(port, picture, function (res, body) {
+      assert.strictEqual(res.statusCode, 200);
+      assert.strictEqual(body, 'a picture');
+      assert.ok(/max-age=\d+/.test(res.headers['cache-control']), 'the browser may keep it');
+      get(port, '/Aerials/tok-1/other/A_1.jpg', function (other) {
+        assert.strictEqual(other.statusCode, 404);
+        get(port, '/Aerials/tok-1/snapshots/A_1.png', function (png) {
+          assert.strictEqual(png.statusCode, 404);
+          get(port, '/Aerials/tok-1/snapshots/..%2f..%2fVideos/x.jpg', function (climb) {
+            assert.strictEqual(climb.statusCode, 404);
+            assert.deepStrictEqual(apple.requests.map(function (r) { return r.url; }), [picture]);
+            end(done);
+          });
+        });
+      });
+    });
   });
 });

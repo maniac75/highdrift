@@ -13,11 +13,14 @@ function fakeDocument() {
       get firstChild() { return this.children[0] || null; }
     };
   }
-  ['splash', 'place', 'clock', 'menu', 'offline', 'shade', 'station'].forEach(function (id) { byId[id] = element('div'); });
+  ['splash', 'place', 'placeName', 'clock', 'menu', 'offline', 'shade', 'station', 'paused'].forEach(function (id) { byId[id] = element('div'); });
+  var made = [];
   return {
     byId: byId,
+    made: made,
+    documentElement: element('html'),
     getElementById: function (id) { return byId[id] || null; },
-    createElement: element
+    createElement: function (tag) { var one = element(tag); made.push(one); return one; }
   };
 }
 
@@ -50,6 +53,10 @@ t('clockText at midnight, noon and 21:47 in both languages', function () {
   assert.strictEqual(screen.clockText(at(12, 0), 'en'), '12:00 PM');
   assert.strictEqual(screen.clockText(at(21, 47), 'en'), '9:47 PM');
   assert.strictEqual(screen.clockText(at(9, 5), 'en'), '9:05 AM');
+  assert.strictEqual(screen.clockText(at(21, 47), 'en-AU'), '9:47 PM');
+  ['en-GB', 'fr-CA', 'ja', 'zh-TW', 'ar'].forEach(function (language) {
+    assert.strictEqual(screen.clockText(at(21, 47), language), '21:47', language);
+  });
 });
 
 t('the place name shows for 5 s and then fades', function () {
@@ -181,4 +188,92 @@ t('a place name that stays never fades by itself', function () {
   assert.strictEqual(doc.byId.place.className, 'shown');
   view.place(null);
   assert.strictEqual(doc.byId.place.className, 'gone');
+});
+
+t('the pause sign shows and goes', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  view.paused(true);
+  assert.strictEqual(doc.byId.paused.className, 'shown');
+  view.paused(false);
+  assert.strictEqual(doc.byId.paused.className, '');
+});
+
+t('the short name of the place shows over the description and goes with it', function () {
+  var doc = fakeDocument();
+  var wait = waits();
+  var view = screen.createScreen(doc, wait);
+  view.place('Over the bridge', false, 'San Francisco');
+  assert.deepStrictEqual([doc.byId.placeName.textContent, doc.byId.placeName.className], ['San Francisco', 'shown']);
+  assert.deepStrictEqual([doc.byId.place.textContent, doc.byId.place.className], ['Over the bridge', 'shown']);
+  view.place('Past the tower', false, 'San Francisco');
+  assert.strictEqual(doc.byId.place.textContent, 'Past the tower', 'the description changes under the same name');
+  assert.deepStrictEqual(wait.run(), [5000, 5000]);
+  assert.deepStrictEqual([doc.byId.placeName.className, doc.byId.place.className], ['', ''], 'both fade together');
+  view.place('Over the bridge', true, 'San Francisco');
+  assert.deepStrictEqual(wait.run(), [], 'neither fades when they stay');
+  view.place(null);
+  assert.deepStrictEqual([doc.byId.placeName.className, doc.byId.place.className], ['gone', 'gone']);
+});
+
+t('a video with only a name, or only a description, shows what it has', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  view.place('', false, 'Seals');
+  assert.deepStrictEqual([doc.byId.placeName.className, doc.byId.place.className], ['shown', 'gone']);
+  view.place('Over the bridge', false, '');
+  assert.deepStrictEqual([doc.byId.placeName.className, doc.byId.place.className], ['gone', 'shown']);
+  assert.strictEqual(doc.byId.placeName.textContent, '', 'and the old name leaves no gap over it');
+  view.place('Seals', false, 'Seals');
+  assert.deepStrictEqual([doc.byId.placeName.className, doc.byId.place.className], ['gone', 'shown'], 'the same words are said once');
+});
+
+t('a row with a picture is drawn as a card over it, dimmed when it is not chosen', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  var rows = [
+    { id: 'A', label: 'Cities', value: true, focused: true, picture: 'http://relay/a.jpg' },
+    { id: 'B', label: 'Sea', value: false, focused: false, picture: 'http://relay/b.jpg' },
+    { id: 'C', label: 'Space', value: true, focused: false, picture: null }
+  ];
+  view.menu({ title: 'Categories', rows: rows });
+  var drawn = doc.byId.menu.children.slice(1);
+  assert.deepStrictEqual(drawn.map(function (row) { return row.className; }), ['row card focused', 'row card off', 'row']);
+  assert.ok(drawn[0].style.backgroundImage.indexOf('url("http://relay/a.jpg")') >= 0);
+  assert.strictEqual(drawn[2].style.backgroundImage, undefined);
+  assert.strictEqual(drawn[0].children[0].textContent, 'Cities');
+  var kept = doc.made.filter(function (one) { return one.tagName === 'img'; }).length;
+  assert.strictEqual(kept, 2, 'each picture is asked for once and held');
+  view.menu({ title: 'Categories', rows: rows });
+  assert.strictEqual(doc.made.filter(function (one) { return one.tagName === 'img'; }).length, kept, 'drawing again asks for none');
+});
+
+t('a long page marks that more rows are above or below', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  function marks() {
+    return doc.byId.menu.children.filter(function (child) { return /^more/.test(child.className); }).map(function (child) { return child.className; });
+  }
+  view.menu({ title: 'Language', rows: [{ id: 'en', label: 'English', value: true, focused: true }], above: false, below: true });
+  assert.deepStrictEqual(marks(), ['more below']);
+  view.menu({ title: 'Language', rows: [{ id: 'en', label: 'English', value: true, focused: true }], above: true, below: true });
+  assert.deepStrictEqual(marks(), ['more above', 'more below']);
+  assert.strictEqual(doc.byId.menu.children[1].className, 'more above', 'over the rows');
+  view.menu({ title: 'Highdrift', rows: [] });
+  assert.deepStrictEqual(marks(), []);
+});
+
+t('the page takes the language chosen, and reads from right to left when it does', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  view.language('ar', true);
+  assert.strictEqual(doc.documentElement.lang, 'ar', 'the TV picks the letters of that language');
+  ['place', 'placeName', 'offline'].forEach(function (id) { assert.strictEqual(doc.byId[id].dir, 'rtl', id); });
+  view.menu({ title: 'x', rows: [], rtl: true });
+  assert.strictEqual(doc.byId.menu.dir, 'rtl');
+  view.language('zh-TW', false);
+  assert.strictEqual(doc.documentElement.lang, 'zh-TW');
+  assert.strictEqual(doc.byId.place.dir, 'ltr');
+  view.menu({ title: 'x', rows: [], rtl: false });
+  assert.strictEqual(doc.byId.menu.dir, 'ltr');
 });

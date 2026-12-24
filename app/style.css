@@ -13,25 +13,79 @@ html, body {
   background: #000; opacity: 0; transition: opacity 0.45s ease-in-out;
 }
 #shade.shown, #splash.shown { opacity: 1; }
-#splash { z-index: 6; transition-duration: 0.8s; }
-#splash span {
-  position: absolute; left: 0; right: 0; top: 500px; text-align: center;
-  font-size: 56px; font-weight: 300; letter-spacing: 14px; color: rgba(255, 255, 255, 0.28);
+/* Falls faster than it lifts: DOWN_MS in player.js. */
+#shade.shown { transition-duration: 0.2s; }
+#splash { z-index: 6; transition-duration: 0.8s; overflow: hidden; }
+/* The first screen, on plain black: the name carried in letter by letter as on
+   a wind, and a line with a glint that keeps gliding while the first video
+   loads. Only opacity and transform move, which an old TV can do. */
+#splash .name {
+  position: absolute; left: 0; right: 0; top: 420px; text-align: center; white-space: nowrap;
+  font-size: 150px; line-height: 180px; font-weight: 300; color: rgba(255, 255, 255, 0.94);
+  animation: afloat 7s ease-in-out 2.2s infinite alternate;
 }
+#splash .name span {
+  display: inline-block; margin: 0 14px;
+  animation: arrive 1.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+#splash .name span:nth-child(even) { animation-name: arriveHigh; }
+#splash .name span:nth-child(1) { animation-delay: 0.15s; }
+#splash .name span:nth-child(2) { animation-delay: 0.25s; }
+#splash .name span:nth-child(3) { animation-delay: 0.35s; }
+#splash .name span:nth-child(4) { animation-delay: 0.45s; }
+#splash .name span:nth-child(5) { animation-delay: 0.55s; }
+#splash .name span:nth-child(6) { animation-delay: 0.65s; }
+#splash .name span:nth-child(7) { animation-delay: 0.75s; }
+#splash .name span:nth-child(8) { animation-delay: 0.85s; }
+#splash .name span:nth-child(9) { animation-delay: 0.95s; }
+#splash .line {
+  position: absolute; left: 660px; top: 640px; width: 600px; height: 2px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+  animation: draw 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1s backwards;
+}
+#splash .line i {
+  position: absolute; left: 0; top: 0; width: 160px; height: 2px;
+  background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+  animation: glide 2.6s ease-in-out 2.2s infinite backwards;
+}
+/* Once the video is on, nothing here moves any more. */
+#splash:not(.shown) .name, #splash:not(.shown) .name span,
+#splash:not(.shown) .line, #splash:not(.shown) .line i { animation-play-state: paused; }
+@keyframes arrive { from { opacity: 0; transform: translate(-120px, 34px); } }
+@keyframes arriveHigh { from { opacity: 0; transform: translate(-120px, -30px); } }
+@keyframes afloat { to { transform: translateY(-10px); } }
+@keyframes draw { from { opacity: 0; transform: scaleX(0); } }
+@keyframes glide { from { transform: translateX(-160px); } to { transform: translateX(600px); } }
 
 #names, #clock { position: absolute; bottom: 64px; z-index: 4; }
-/* A long place name takes two lines and pushes the station up. */
+/* A long text takes two lines and pushes the name of the place and the station up. */
 #names { left: 80px; width: 1240px; }
-#place, #station, #clock {
+#place, #placeName, #station, #clock {
   font-size: 34px; line-height: 44px; font-weight: 400;
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 1px 6px rgba(0, 0, 0, 0.85), 0 2px 18px rgba(0, 0, 0, 0.8);
   opacity: 0; transition: opacity 1.6s ease-out;
 }
 #station { margin-bottom: 8px; font-size: 28px; color: rgba(255, 255, 255, 0.8); }
 #clock { right: 80px; color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
-#place.shown, #station.shown { opacity: 1; transition-duration: 0.6s; }
-#place.gone, #station.gone { transition-duration: 0.3s; }
+/* The short name of the place, over what is said of it. */
+/* The same letters as the description, a little larger. No bold: the TV of 2019 draws it in another typeface. */
+#placeName { font-size: 40px; line-height: 50px; }
+/* Arabic and Hebrew keep their own order but stay on the left, where the names are. */
+#place, #placeName { text-align: left; }
+#place.shown, #placeName.shown, #station.shown { opacity: 1; transition-duration: 0.6s; }
+#place.gone, #placeName.gone, #station.gone { transition-duration: 0.3s; }
+/* A name that is not shown takes no room, so the station sits right over the text. */
+#placeName:empty { display: none; }
 #clock.shown { opacity: 1; }
+
+/* Two bars, top left: the menu opens on the right and the names are below. */
+#paused {
+  position: absolute; z-index: 4; left: 80px; top: 72px; width: 12px; height: 44px;
+  border: solid rgba(255, 255, 255, 0.85); border-width: 0 12px;
+  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.8));
+  opacity: 0; transition: opacity 0.2s linear;
+}
+#paused.shown { opacity: 1; }
 
 #offline {
   position: absolute; z-index: 7; left: 560px; width: 800px; top: 490px;
@@ -59,6 +113,24 @@ html, body {
 #menu .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #menu .value { margin-left: 24px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
 #menu .row.focused .value { color: #fff; }
+/* Scripts that join their letters, or stack them, must not be spread out. */
+#menu:lang(ar) .title, #menu:lang(he) .title, #menu:lang(hi) .title, #menu:lang(th) .title { letter-spacing: 0; }
+#menu[dir="rtl"] .value { margin-left: 0; margin-right: 24px; }
+/* A category, drawn over the picture Apple gives for it. */
+#menu .row.card {
+  height: 164px; margin: 0 40px 16px; padding: 0 24px 16px; box-sizing: border-box; align-items: flex-end;
+  border-left: 0; border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.1); background-size: cover; background-position: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+#menu .row.card.off { opacity: 0.4; }
+#menu .row.card .value { color: #fff; }
+#menu .row.card.focused { background-color: rgba(255, 255, 255, 0.16); box-shadow: 0 0 0 4px #fff; }
+#menu .row.card.off.focused { opacity: 0.6; }
+/* A small arrow where a page has more rows than the screen. */
+#menu .more { display: block; width: 0; height: 0; margin: 0 auto; border: 12px solid transparent; }
+#menu .more.above { border-top: 0; border-bottom-color: rgba(255, 255, 255, 0.5); margin-top: -18px; margin-bottom: 6px; }
+#menu .more.below { border-bottom: 0; border-top-color: rgba(255, 255, 255, 0.5); margin-top: 10px; }
 #menu .picture {
   display: block; width: 216px; height: 216px; margin: 40px auto 0;
   border: 16px solid #fff; border-radius: 12px;

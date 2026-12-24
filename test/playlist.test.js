@@ -19,7 +19,7 @@ function catalog() {
       videos.push({ id: category + i, category: category, uhd: 'u', hd: 'h', en: category + i, es: category + i });
     }
   });
-  return { format: 2, categories: [{ id: 'A' }, { id: 'B' }], videos: videos };
+  return { format: 3, categories: [{ id: 'A' }, { id: 'B' }], videos: videos };
 }
 
 // A repeatable random sequence.
@@ -156,3 +156,47 @@ t('chosen categories no longer in the catalogue are forgotten', function () {
   assert.deepStrictEqual(settings.get('categories'), [], 'none left means all');
 });
 
+
+// Two places with three videos each, one with two and one alone.
+function placed() {
+  var videos = [];
+  [['Bay', 3], ['Canyon', 3], ['Reef', 2], ['Dunes', 1]].forEach(function (place) {
+    for (var i = 1; i <= place[1]; i++) {
+      videos.push({ id: place[0] + i, category: 'A', uhd: 'u', hd: 'h', label: place[0] });
+    }
+  });
+  return { format: 4, categories: [{ id: 'A' }], videos: videos };
+}
+
+t('two videos of the same place do not come one after the other', function () {
+  for (var seed = 1; seed <= 40; seed++) {
+    var settings = createSettings(memoryStorage(), 'en');
+    var playlist = createPlaylist(placed(), settings, seeded(seed));
+    var before = playlist.current();
+    playlist.shown();
+    // Seven changes stay inside the first round, where another place is always left.
+    for (var i = 0; i < 6; i++) {
+      assert.notStrictEqual(playlist.peekNext().label, before.label, 'seed ' + seed + ': the one prepared');
+      var video = playlist.next();
+      playlist.shown();
+      assert.notStrictEqual(video.label, before.label, 'seed ' + seed + ', change ' + i);
+      before = video;
+    }
+  }
+});
+
+t('the same place comes again when no other is left', function () {
+  var settings = createSettings(memoryStorage(), 'en');
+  var only = { format: 4, categories: [{ id: 'A' }], videos: placed().videos.slice(0, 3) };
+  var playlist = createPlaylist(only, settings, seeded(5));
+  playlist.shown();
+  var seen = [playlist.current().id];
+  for (var i = 0; i < 2; i++) { seen.push(playlist.next().id); playlist.shown(); }
+  assert.deepStrictEqual(seen.sort(), ['Bay1', 'Bay2', 'Bay3']);
+});
+
+t('videos without a place are never held back', function () {
+  var settings = createSettings(memoryStorage(), 'en');
+  var playlist = createPlaylist(catalog(), settings, seeded(9));
+  assert.strictEqual(take(playlist, 6).sort().join(), 'A1,A2,A3,B1,B2,B3');
+});

@@ -3,7 +3,8 @@
 // never stops the videos.
 (function (root) {
   var STATIONS = root.STATIONS || require('./radio').STATIONS;
-  var LANGUAGES = Object.keys(root.TEXTS || require('./texts').TEXTS);
+  var speech = root.LANGUAGES ? root : require('./texts');
+  var LANGUAGES = speech.LANGUAGES.map(function (language) { return language.id; });
   var KEY = 'highdrift.settings';
 
   function oneOf(values) {
@@ -18,11 +19,10 @@
   }
 
   root.createSettings = function (storage, tvLanguage) {
-    var spoken = (/^[a-z]+/i.exec(tvLanguage || '') || [''])[0].toLowerCase();
-    var language = LANGUAGES.indexOf(spoken) >= 0 ? spoken : 'en';
+    var language = speech.languageFor(tvLanguage);
     var rules = {
       categories: { list: true, fallback: [] },
-      quality: { valid: oneOf(['auto', 'hd']), fallback: 'auto' },
+      quality: { valid: oneOf(['auto', 'hd', 'light']), fallback: 'auto' },
       clock: { valid: isBoolean, fallback: false },
       place: { valid: oneOf([true, 'always', false]), fallback: true },
       language: { valid: oneOf(LANGUAGES), fallback: language },

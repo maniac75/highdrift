@@ -10,10 +10,13 @@ var https = require('https');
 var catalog = require('./catalog');
 
 var NAME = 'highdrift';
-var VERSION = '0.2.0';
+var VERSION = '1.0.0';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
+// The picture Apple gives for each category.
+var PICTURE_PATH = /^\/Aerials\/[\w-]+\/snapshots\/[\w-]+(\.[\w-]+)*\.jpg$/;
+var PICTURE_KEPT_S = 7 * 24 * 3600;
 var PASSED = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
 var ANSWER_TIMEOUT_MS = 15000;
 // Reads the relay keeps for itself (an index, the catalogue) have no paused player
@@ -275,9 +278,9 @@ function createRelay(options) {
 
   // ── Relay ──
 
-  function passThrough(req, res) {
+  function passThrough(req, res, extra) {
     var upstream = ask(req.url, req.method, req.headers.range, function (answer) {
-      var out = {};
+      var out = extra && answer.statusCode === 200 ? extra : {};
       PASSED.forEach(function (name) {
         if (answer.headers[name]) out[name] = answer.headers[name];
       });
@@ -374,13 +377,14 @@ function createRelay(options) {
   // ── Catalogue ──
   //
   // Old TVs cannot open Apple's https either, so the app asks here. The answer is
-  // the clean list from catalog.js as JSON, kept for a while.
+  // the clean list from catalog.js as JSON, in English and the language asked.
+  // The archive is kept for a while: every language comes from one download.
 
   function fetchCatalog(done) {
     var finished = false;
-    function finish(json) {
+    function finish(read) {
       clearTimeout(deadline);
-      if (!finished) done(json);
+      if (!finished) done(read);
       finished = true;
     }
     var deadline = setTimeout(function () {
@@ -397,30 +401,40 @@ function createRelay(options) {
         chunks.push(chunk);
       });
       answer.on('end', function () {
-        try { finish(JSON.stringify(catalog.parseCatalog(Buffer.concat(chunks)))); } catch (e) { finish(null); }
+        try { finish(catalog.openCatalog(Buffer.concat(chunks))); } catch (e) { finish(null); }
       });
       answer.on('aborted', function () { finish(null); });
       answer.on('error', function () {});
     }, function () { finish(null); });
   }
 
-  function serveCatalog(res) {
-    function answer(json) {
+  function serveCatalog(res, language) {
+    function answer(from) {
+      var json = null;
+      try {
+        if (from) json = from.made[language] || (from.made[language] = JSON.stringify(from.read(language)));
+      } catch (e) {}
       if (!json) { refuse(res, 502); return; }
       res.writeHead(200, {
         'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store'
       });
       res.end(json);
     }
-    if (kept && now() - kept.at < CATALOG_KEPT_MS) { answer(kept.json); return; }
+    if (kept && now() - kept.at < CATALOG_KEPT_MS) { answer(kept); return; }
     if (catalogWaiting) { catalogWaiting.push(answer); return; }
     catalogWaiting = [answer];
-    fetchCatalog(function (json) {
-      if (json) kept = { json: json, at: now() };
+    fetchCatalog(function (read) {
+      if (read) kept = { read: read, made: {}, at: now() };
       var waiting = catalogWaiting;
       catalogWaiting = null;
-      waiting.forEach(function (each) { each(json); });
+      waiting.forEach(function (each) { each(read ? kept : null); });
     });
+  }
+
+  // The language a /catalog request asks for; anything else is English.
+  function languageOf(url) {
+    var found = /[?&]lang=([a-z]{2,3}(-[A-Z]{2})?)(&|$)/.exec(url);
+    return found ? found[1] : 'en';
   }
 
   function handle(req, res) {
@@ -437,7 +451,10 @@ function createRelay(options) {
       });
       return res.end(JSON.stringify({ name: NAME, version: VERSION }));
     }
-    if (req.method === 'GET' && req.url.split('?')[0] === '/catalog') return serveCatalog(res);
+    if (req.method === 'GET' && req.url.split('?')[0] === '/catalog') return serveCatalog(res, languageOf(req.url));
+    if (PICTURE_PATH.test(req.url)) {
+      return passThrough(req, res, { 'cache-control': 'public, max-age=' + PICTURE_KEPT_S, 'access-control-allow-origin': '*' });
+    }
     if (!VIDEO_PATH.test(req.url)) return refuse(res, 404);
     relay(req, res);
   }

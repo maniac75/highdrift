@@ -40,7 +40,10 @@ t('the language starts as the TV one when the app has it, otherwise English', fu
   assert.strictEqual(createSettings(memoryStorage(), 'fr-FR').get('language'), 'fr');
   assert.strictEqual(createSettings(memoryStorage(), 'de').get('language'), 'de');
   assert.strictEqual(createSettings(memoryStorage(), 'it-IT').get('language'), 'it');
-  assert.strictEqual(createSettings(memoryStorage(), 'ja-JP').get('language'), 'en');
+  assert.strictEqual(createSettings(memoryStorage(), 'ja-JP').get('language'), 'ja');
+  assert.strictEqual(createSettings(memoryStorage(), 'zh-TW').get('language'), 'zh-TW');
+  assert.strictEqual(createSettings(memoryStorage(), 'es-ES').get('language'), 'es-ES');
+  assert.strictEqual(createSettings(memoryStorage(), 'et-EE').get('language'), 'en');
   assert.strictEqual(createSettings(memoryStorage(), 'est').get('language'), 'en', 'Estonian is not Spanish');
   assert.strictEqual(createSettings(memoryStorage(), undefined).get('language'), 'en');
 });
@@ -69,7 +72,7 @@ t('survives damaged storage', function () {
 t('an unknown value falls back to its default', function () {
   var stored = {};
   stored[KEY] = JSON.stringify({
-    quality: '8k', clock: 'yes', place: 1, language: 'ja', sleep: 45,
+    quality: '8k', clock: 'yes', place: 1, language: 'tlh', sleep: 45,
     categories: [1, 'B', null], seen: {}
   });
   var settings = createSettings(memoryStorage(stored), 'es');
@@ -120,4 +123,24 @@ t('each video plays whole by default and only the offered minutes are kept', fun
   settings.set('length', 4);
   assert.strictEqual(settings.get('length'), 0);
   assert.strictEqual(createSettings(memoryStorage({ 'highdrift.settings': '{"length":"5"}' }), 'en').get('length'), 0);
+});
+
+t('the quality may be 4K, 1080p or the lighter 1080p', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  settings.set('quality', 'light');
+  assert.strictEqual(createSettings(storage, 'en').get('quality'), 'light');
+  settings.set('quality', 'tiny');
+  assert.strictEqual(settings.get('quality'), 'auto');
+});
+
+t('a language chosen in an older version is kept, and one of the new ones can be chosen', function () {
+  var storage = memoryStorage();
+  storage.setItem(KEY, JSON.stringify({ language: 'pt' }));
+  var settings = createSettings(storage, 'en');
+  assert.strictEqual(settings.get('language'), 'pt');
+  settings.set('language', 'zh-HK');
+  assert.strictEqual(createSettings(storage, 'en').get('language'), 'zh-HK');
+  settings.set('language', 'tlh');
+  assert.strictEqual(settings.get('language'), 'en', 'not a language of the app: the TV one');
 });

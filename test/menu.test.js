@@ -14,9 +14,11 @@ function memoryStorage() {
 }
 
 var CATALOG = {
-  format: 2,
-  categories: [{ id: 'A', en: 'Cities', es: 'Ciudades' }, { id: 'B', en: 'Sea', es: 'Mar' }, { id: 'C', en: 'Space', es: 'Espacio' }],
-  videos: []
+  format: 4,
+  categories: [{ id: 'A', name: 'CatA', picture: 'https://sylvan.apple.com/Aerials/tok/snapshots/a.jpg' }, { id: 'B', name: 'CatB' },
+    { id: 'C' }],
+  videos: [],
+  texts: { en: { CatA: 'Cities', CatB: 'Sea' }, es: { CatA: 'Ciudades' } }
 };
 
 // A menu with a fake clock and a record of what it asked the app to do.
@@ -28,6 +30,7 @@ function setup(language) {
     appVersion: '0.2.0',
     serviceVersion: function () { return '0.1.0'; },
     qualityInUse: function () { return 'uhd'; },
+    address: function (url) { return url.replace('https://sylvan.apple.com', 'http://relay'); },
     wait: function (ms, fn) {
       var timer = { ms: ms, fn: fn, cancelled: false };
       timers.push(timer);
@@ -50,7 +53,7 @@ function setup(language) {
       var guard = 0;
       while (this.focused().id !== id) {
         menu.press('down');
-        if (++guard > 30) throw new Error('no row ' + id);
+        if (++guard > 60) throw new Error('no row ' + id);
       }
     }
   };
@@ -75,14 +78,17 @@ t('up and down move the focus and wrap around', function () {
   assert.strictEqual(s.focused().id, 'categories');
 });
 
-t('choosing cycles quality, clock, place, sleep and language', function () {
+t('choosing cycles quality, clock, place and sleep', function () {
   var s = setup();
   s.menu.open();
   function choose(id) { s.goTo(id); s.menu.press('choose'); return s.focused().value; }
   assert.strictEqual(s.menu.view().rows[2].value, '4K');
   assert.strictEqual(choose('quality'), '1080p');
   assert.strictEqual(s.settings.get('quality'), 'hd');
+  assert.strictEqual(choose('quality'), '1080p Light');
+  assert.strictEqual(s.settings.get('quality'), 'light');
   assert.strictEqual(choose('quality'), '4K');
+  assert.strictEqual(s.settings.get('quality'), 'auto');
   assert.strictEqual(choose('clock'), 'Encendido');
   assert.strictEqual(s.settings.get('clock'), true);
   assert.strictEqual(choose('place'), 'Siempre');
@@ -93,10 +99,7 @@ t('choosing cycles quality, clock, place, sleep and language', function () {
   assert.strictEqual(s.settings.get('place'), true);
   assert.deepStrictEqual([choose('sleep'), choose('sleep'), choose('sleep'), choose('sleep')], ['30 min', '1 h', '2 h', 'Nunca']);
   assert.strictEqual(s.settings.get('sleep'), 0);
-  assert.strictEqual(choose('language'), 'Português');
-  assert.strictEqual(s.settings.get('language'), 'pt');
-  assert.strictEqual(s.focused().label, 'Idioma', 'the menu changes language at once');
-  assert.deepStrictEqual(s.emitted, ['quality', 'quality', 'display', 'display', 'display', 'display', 'sleep', 'sleep', 'sleep', 'sleep', 'display']);
+  assert.deepStrictEqual(s.emitted, ['quality', 'quality', 'quality', 'display', 'display', 'display', 'display', 'sleep', 'sleep', 'sleep', 'sleep']);
   assert.ok(s.menu.isOpen(), 'changing a value keeps the menu open');
 });
 
@@ -134,8 +137,10 @@ t('categories marks several and unmarking all means all', function () {
   var view = s.menu.view();
   assert.strictEqual(view.title, 'Categorías');
   assert.deepStrictEqual(view.rows.map(function (row) { return [row.id, row.label, row.value]; }), [
-    ['A', 'Ciudades', true], ['B', 'Mar', true], ['C', 'Espacio', true]
-  ], 'none chosen means all are shown marked');
+    ['A', 'Ciudades', true], ['B', 'Sea', true], ['C', 'C', true]
+  ], 'none chosen means all are shown marked; a name missing in Spanish comes in English, and one Apple never gave is the id');
+  assert.deepStrictEqual(view.rows.map(function (row) { return row.picture; }), ['http://relay/Aerials/tok/snapshots/a.jpg', null, null],
+    'each with the picture Apple gives for it, asked through the relay');
   s.menu.press('choose');
   assert.deepStrictEqual(s.settings.get('categories'), ['B', 'C']);
   s.menu.press('down');
@@ -194,6 +199,11 @@ t('about shows app version, service version, quality in use, who made it and whe
   s.info.qualityInUse = function () { return 'hd'; };
   assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), ['0.2.0', 'Sin servicio', '1080p', 'maniac75', 'maniac75.com', 'ko-fi.com/maniac75']);
   assert.strictEqual(view.picture, 'kofi-qr.png', 'a code to scan for the Ko-fi page');
+  s.info.qualityInUse = function () { return 'light'; };
+  assert.strictEqual(s.menu.view().rows[2].value, '1080p Light');
+  s.info.platform = '10.0';
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.label, row.value]; })[3], ['Tizen', '10.0'], 'the TV\'s system, when the app could read it');
+  s.info.platform = '';
   s.menu.press('close');
   assert.strictEqual(s.focused().id, 'about');
   assert.strictEqual(s.menu.view().picture, null, 'only About shows it');
@@ -210,30 +220,70 @@ t('about names the maker and where to support it in English too', function () {
 });
 
 t('the menu speaks English when the app lacks the TV\'s language', function () {
-  var s = setup('ja');
+  var s = setup('et');
   s.menu.open();
   assert.strictEqual(s.menu.view().rows[0].label, 'Next video');
   assert.strictEqual(s.menu.view().rows[2].value, '4K');
 });
 
-t('every text exists in the six languages', function () {
-  assert.deepStrictEqual(Object.keys(texts.TEXTS), ['en', 'es', 'pt', 'fr', 'de', 'it']);
-  var en = Object.keys(texts.TEXTS.en).sort();
-  Object.keys(texts.TEXTS).forEach(function (language) {
-    assert.deepStrictEqual(Object.keys(texts.TEXTS[language]).sort(), en, language);
-    en.forEach(function (key) { assert.ok(texts.text(language, key), language + ' ' + key); });
-  });
-  assert.strictEqual(texts.text('ja', 'next'), texts.text('en', 'next'), 'another language falls back to English');
-});
-
-t('Language goes through the six, each with its own name', function () {
+t('Language opens a page with every language, each with its own name, on the one in use', function () {
   var s = setup('en');
   s.menu.open();
   s.goTo('language');
-  var seen = [];
-  for (var i = 0; i < 6; i++) { seen.push(s.focused().value); s.menu.press('choose'); }
-  assert.deepStrictEqual(seen, ['English', 'Español', 'Português', 'Français', 'Deutsch', 'Italiano']);
-  assert.strictEqual(s.settings.get('language'), 'en', 'and back');
+  assert.strictEqual(s.focused().value, 'English');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.view().title, 'Language');
+  assert.strictEqual(s.menu.view().total, 39);
+  assert.deepStrictEqual([s.focused().id, s.focused().label, s.focused().value], ['en', 'English', true]);
+  assert.strictEqual(s.menu.view().rows.filter(function (row) { return row.value; }).length, 1, 'one mark only');
+  s.goTo('es');
+  assert.strictEqual(s.focused().label, 'Español (Latinoamérica)');
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('language'), 'es');
+  assert.deepStrictEqual(s.emitted, ['language']);
+  assert.strictEqual(s.menu.view().title, 'Highdrift', 'back on the main page');
+  assert.deepStrictEqual([s.focused().id, s.focused().label, s.focused().value], ['language', 'Idioma', 'Español'],
+    'in the new language, with the short name');
+  s.menu.press('choose');
+  assert.strictEqual(s.focused().id, 'es', 'the page opens on the language in use');
+  s.menu.press('close');
+  assert.strictEqual(s.focused().id, 'language');
+  assert.strictEqual(s.settings.get('language'), 'es', 'Back changes nothing');
+});
+
+t('a long page shows thirteen rows around the focus and says when more are above or below', function () {
+  var s = setup('en');
+  s.menu.open();
+  assert.deepStrictEqual([s.menu.view().rows.length, s.menu.view().above, s.menu.view().below], [12, false, false], 'the main page fits');
+  s.goTo('language');
+  s.menu.press('choose');
+  var all = texts.LANGUAGES.map(function (language) { return language.id; });
+  function shown() { return s.menu.view().rows.map(function (row) { return row.id; }); }
+  assert.deepStrictEqual(shown(), all.slice(0, 13));
+  assert.deepStrictEqual([s.menu.view().above, s.menu.view().below], [false, true]);
+  for (var i = 0; i < 20; i++) s.menu.press('down');
+  assert.strictEqual(s.focused().id, all[20]);
+  assert.deepStrictEqual(shown(), all.slice(14, 27), 'the focus stays in the middle');
+  assert.deepStrictEqual([s.menu.view().above, s.menu.view().below], [true, true]);
+  for (var k = 0; k < 18; k++) s.menu.press('down');
+  assert.strictEqual(s.focused().id, all[38]);
+  assert.deepStrictEqual(shown(), all.slice(26));
+  assert.deepStrictEqual([s.menu.view().above, s.menu.view().below], [true, false]);
+  s.menu.press('down');
+  assert.strictEqual(s.focused().id, 'en', 'and wraps around');
+});
+
+t('Arabic and Hebrew read from right to left', function () {
+  ['ar', 'he'].forEach(function (language) {
+    var s = setup(language);
+    s.menu.open();
+    assert.strictEqual(s.menu.view().rtl, true, language);
+    assert.strictEqual(s.menu.view().rows[1].value, '‹', 'the arrow of Categories points the way the page reads');
+  });
+  var s = setup('es');
+  s.menu.open();
+  assert.strictEqual(s.menu.view().rtl, false);
+  assert.strictEqual(s.menu.view().rows[1].value, '›');
 });
 
 t('the length of each video goes from whole to 10 minutes and back', function () {

@@ -6,6 +6,7 @@ var playlistModule = require('../app/js/playlist');
 var menuModule = require('../app/js/menu');
 var keysModule = require('../app/js/keys');
 var texts = require('../app/js/texts');
+var places = require('../app/js/places');
 var screenModule = require('../app/js/screen');
 var relayService = require('../service/relay');
 
@@ -20,14 +21,21 @@ function memoryStorage() {
   };
 }
 
+var SPOTS = ['Grand Canyon', 'Iceland', 'London', 'Hawaii', 'Dubai', 'Greenland'];
+
+// Six videos, each of another place, with their texts in English and Spanish.
 function catalog() {
   var videos = [];
+  var all = { en: { CatA: 'A' }, es: { CatA: 'A' } };
   for (var i = 1; i <= 6; i++) {
-    videos.push({ id: 'V' + i, category: 'A', en: 'Place ' + i, es: 'Lugar ' + i,
+    videos.push({ id: 'V' + i, category: 'A', label: SPOTS[i - 1], text: 'V' + i + '_0',
       uhd: 'https://sylvan.apple.com/Aerials/2x/Videos/V' + i + '_4K.mov',
-      hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V' + i + '_2K.mov' });
+      hd: 'https://sylvan.apple.com/Aerials/2x/Videos/V' + i + '_2K.mov',
+      light: 'https://sylvan.apple.com/Aerials/2x/Videos/V' + i + '_2K_HEVC.mov' });
+    all.en['V' + i + '_0'] = 'Place ' + i;
+    all.es['V' + i + '_0'] = 'Lugar ' + i;
   }
-  return { format: 2, categories: [{ id: 'A', en: 'A', es: 'A' }], videos: videos };
+  return { format: 4, lang: 'es', categories: [{ id: 'A', name: 'CatA' }], videos: videos, texts: all };
 }
 
 // Everything the app talks to, faked, with a clock that moves only when asked.
@@ -44,11 +52,12 @@ function world(options) {
     uhd: options.uhd !== false,
     cached: options.cached === undefined ? catalog() : options.cached,
     refreshes: [],
+    asked: [],
     plays: [],
     prepares: [],
     radio: [],
     events: null,
-    screen: { offline: null, place: null, clock: null, splash: true, menu: null, station: null },
+    screen: { offline: null, place: null, clock: null, splash: true, menu: null, station: null, paused: false },
     now: function () { return now + asleep; },
     wait: function (ms, fn) {
       var timer = { at: now + ms, fn: fn, cancelled: false };
@@ -73,6 +82,7 @@ function world(options) {
     // The player shows what it was last asked to play.
     starts: function () { w.events.started(w.lastPlay().url); },
     fails: function (reason) { w.events.failed(w.lastPlay().url, reason || 'load'); },
+    at: function (seconds) { w.events.time(w.lastPlay().url, seconds * 1000); },
     ends: function () { w.events.ended(w.lastPlay().url); }
   };
   w.settings = settingsModule.createSettings(memoryStorage(), options.language || 'es');
@@ -83,7 +93,7 @@ function world(options) {
     settings: w.settings,
     catalogStore: {
       cached: function () { return w.cached; },
-      refresh: function (done) { w.refreshes.push(done); }
+      refresh: function (language, done) { w.asked.push(language); w.refreshes.push(done); }
     },
     relay: {
       ensure: function (done) { log.push('ensure'); done(w.up); },
@@ -96,6 +106,8 @@ function world(options) {
       return {
         play: function (url, opts) { log.push('play'); w.plays.push({ url: url, uhd: opts.uhd }); },
         prepare: function (url, opts) { log.push('prepare'); w.prepares.push({ url: url, uhd: opts.uhd }); },
+        pause: function () { if (w.changing) return false; log.push('pause'); return true; },
+        resume: function () { log.push('resume'); },
         stop: function () { log.push('stop'); }
       };
     },
@@ -109,8 +121,10 @@ function world(options) {
     },
     screen: {
       station: function (text, how) { w.screen.station = text; w.screen.stationHow = how || null; },
+      paused: function (on) { w.screen.paused = on; },
       splash: function (on) { w.screen.splash = on; },
-      place: function (text, always) { w.screen.place = text; w.screen.placeStays = !!always; },
+      place: function (text, always, title) { w.screen.place = text; w.screen.placeStays = !!always; w.screen.placeName = title || null; },
+      language: function (id, rtl) { w.screen.language = id; w.screen.rtl = !!rtl; },
       clock: function (text) { w.screen.clock = text; },
       menu: function (view) { w.screen.menu = view; },
       offline: function (text) { w.screen.offline = text; log.push(text ? 'offline' : 'online'); },
@@ -127,6 +141,8 @@ function world(options) {
     createMenu: menuModule.createMenu,
     keyAction: keysModule.keyAction,
     text: texts.text,
+    languages: texts.LANGUAGES,
+    placeName: places.placeName,
     clockText: screenModule.clockText,
     random: function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
   };
@@ -136,7 +152,7 @@ function world(options) {
 }
 
 function goTo(w, id) {
-  for (var i = 0; i < 30; i++) {
+  for (var i = 0; i < 60; i++) {
     if (w.screen.menu.rows.filter(function (row) { return row.focused; })[0].id === id) return;
     w.app.key(DOWN);
   }
@@ -464,6 +480,8 @@ t('quick changes of quality play the video on screen again once, in the last cho
   w.app.key(OK);
   w.advance(200);
   w.app.key(OK);
+  w.advance(200);
+  w.app.key(OK);
   assert.strictEqual(w.plays.length, plays, 'waits for the taps to end');
   w.advance(1000);
   assert.strictEqual(w.plays.length, plays + 1);
@@ -482,6 +500,7 @@ t('taps that end on the quality on screen change nothing', function () {
   var plays = w.plays.length;
   w.app.key(OK);
   goTo(w, 'quality');
+  w.app.key(OK);
   w.app.key(OK);
   w.app.key(OK);
   w.advance(1000);
@@ -784,10 +803,8 @@ t('the place row acts at once: Always shows the name, No takes it away, a new la
   choose(w, 'place');
   assert.ok(/^Lugar \d$/.test(w.screen.place));
   assert.strictEqual(w.screen.placeStays, true);
-  w.settings.set('language', 'de');
   choose(w, 'language');
-  w.settings.set('language', 'it');
-  choose(w, 'language');
+  choose(w, 'en');
   assert.strictEqual(w.settings.get('language'), 'en');
   assert.ok(/^Place \d$/.test(w.screen.place));
   choose(w, 'place');
@@ -873,4 +890,337 @@ t('a new station does not show the name of the one before while it loads', funct
   w.app.key(BACK);
   w.app.key(DOWN);
   assert.strictEqual(w.screen.station, 'Radio Swiss Pop · Cargando…');
+});
+
+var PLAYPAUSE = 10252, PLAY = 415, PAUSE = 19, UP = 38;
+
+t('the pause key stops the video, says so and lets the screen saver come', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.log.length = 0;
+  assert.strictEqual(w.app.key(PLAYPAUSE), true);
+  assert.deepStrictEqual(only(w.log, ['pause', 'saver on', 'exit']), ['pause', 'saver on']);
+  assert.strictEqual(w.screen.paused, true);
+  w.app.key(PLAYPAUSE);
+  assert.deepStrictEqual(only(w.log, ['resume', 'saver off']), ['saver off', 'resume']);
+  assert.strictEqual(w.screen.paused, false);
+  assert.strictEqual(w.plays.length, 1, 'the same video goes on');
+});
+
+t('remotes with separate keys: play only resumes, pause only pauses', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.log.length = 0;
+  w.app.key(PLAY);
+  assert.deepStrictEqual(only(w.log, ['pause', 'resume', 'exit']), []);
+  w.app.key(PAUSE);
+  w.app.key(PAUSE);
+  w.app.key(PLAY);
+  assert.deepStrictEqual(only(w.log, ['pause', 'resume', 'exit']), ['pause', 'resume']);
+});
+
+t('no pause before the first video or while it changes, and the key does not leave', function () {
+  var w = world({ cached: null });
+  w.app.start();
+  assert.strictEqual(w.app.key(PLAYPAUSE), true);
+  w.refreshes[0](null, catalog());
+  w.changing = true;
+  w.app.key(PLAYPAUSE);
+  assert.strictEqual(w.screen.paused, false);
+  assert.deepStrictEqual(only(w.log, ['pause', 'exit']), []);
+});
+
+t('a pause does not use up the minutes of the video', function () {
+  var w = world();
+  w.settings.set('length', 1);
+  w.app.start();
+  w.starts();
+  w.advance(40000);
+  w.app.key(PLAYPAUSE);
+  w.advance(10 * MINUTE);
+  assert.strictEqual(w.plays.length, 1);
+  w.app.key(PLAYPAUSE);
+  w.advance(19000);
+  assert.strictEqual(w.plays.length, 1);
+  w.advance(1000);
+  assert.strictEqual(w.plays.length, 2);
+});
+
+t('changing the length during a pause waits for the video to go on', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(PLAYPAUSE);
+  w.app.key(OK);
+  choose(w, 'length');
+  w.advance(5 * MINUTE);
+  assert.strictEqual(w.plays.length, 1);
+  w.app.key(PLAYPAUSE);
+  w.advance(MINUTE);
+  assert.strictEqual(w.plays.length, 2);
+});
+
+t('the music stops with the pause and comes back with the video', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.app.start();
+  w.starts();
+  w.app.key(PLAYPAUSE);
+  assert.strictEqual(w.radio[w.radio.length - 1], 'stop');
+  w.app.key(PLAYPAUSE);
+  assert.strictEqual(w.radio[w.radio.length - 1], 'jazz');
+});
+
+t('another video, or the TV going off, ends the pause', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.app.start();
+  w.starts();
+  w.app.key(PLAYPAUSE);
+  w.app.key(RIGHT);
+  assert.strictEqual(w.screen.paused, false);
+  assert.strictEqual(w.radio[w.radio.length - 1], 'jazz', 'the music comes back too');
+  w.starts();
+  w.app.key(PLAYPAUSE);
+  w.app.hidden();
+  assert.strictEqual(w.screen.paused, false);
+  assert.strictEqual(w.radio[w.radio.length - 1], 'stop');
+});
+
+function described() {
+  var made = catalog();
+  made.videos.forEach(function (video) {
+    video.points = [{ at: 30, text: video.id + '_30' }, { at: 100, text: video.id + '_100' }];
+    made.texts.en[video.id + '_30'] = video.id + ' tower';
+    made.texts.es[video.id + '_30'] = video.id + ' torre';
+    made.texts.en[video.id + '_100'] = video.id + ' sea';
+    made.texts.es[video.id + '_100'] = video.id + ' mar';
+  });
+  return made;
+}
+
+t('the text follows the video', function () {
+  var w = world({ cached: described() });
+  w.app.start();
+  w.starts();
+  assert.ok(/^Lugar \d$/.test(w.screen.place));
+  w.screen.place = null;
+  w.at(29);
+  assert.strictEqual(w.screen.place, null, 'nothing new to say');
+  w.at(30);
+  assert.ok(/^V\d torre$/.test(w.screen.place));
+  w.screen.place = null;
+  w.at(31);
+  assert.strictEqual(w.screen.place, null, 'said once');
+  w.app.key(UP);
+  assert.ok(/ torre$/.test(w.screen.place), 'the arrow shows the text of this moment');
+  w.at(100);
+  assert.ok(/ mar$/.test(w.screen.place));
+  w.app.key(RIGHT);
+  w.starts();
+  assert.ok(/^Lugar \d$/.test(w.screen.place), 'the next video begins with its first text');
+});
+
+t('the text that follows the video respects the setting and the open menu', function () {
+  var w = world({ cached: described() });
+  w.settings.set('place', false);
+  w.app.start();
+  w.starts();
+  w.at(30);
+  assert.strictEqual(w.screen.place, null, 'No means no');
+  w.settings.set('place', true);
+  w.app.key(OK);
+  w.at(100);
+  assert.strictEqual(w.screen.place, null, 'not under the menu');
+  w.settings.set('place', 'always');
+  w.app.key(BACK);
+  w.app.key(RIGHT);
+  w.starts();
+  w.at(30);
+  assert.ok(/ torre$/.test(w.screen.place));
+  assert.strictEqual(w.screen.placeStays, true);
+});
+
+t('a late report from the video that is leaving says nothing', function () {
+  var w = world({ cached: described() });
+  w.app.start();
+  w.starts();
+  w.app.key(RIGHT);
+  w.at(30);
+  assert.strictEqual(w.screen.place, null);
+});
+
+function onScreen(w) { return Number(/V(\d)_/.exec(w.lastPlay().url)[1]); }
+
+t('the short name of the place comes with the description, in the language chosen', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  var spot = SPOTS[onScreen(w) - 1];
+  assert.strictEqual(w.screen.place, 'Lugar ' + onScreen(w));
+  assert.strictEqual(w.screen.placeName, places.PLACES.es[spot]);
+  var english = world({ language: 'en' });
+  english.app.start();
+  english.starts();
+  assert.strictEqual(english.screen.placeName, SPOTS[onScreen(english) - 1], 'Apple\'s own label in English');
+});
+
+t('the name stays while the description follows the video', function () {
+  var w = world({ cached: described() });
+  w.app.start();
+  w.starts();
+  var name = w.screen.placeName;
+  assert.ok(name);
+  w.at(30);
+  assert.ok(/^V\d torre$/.test(w.screen.place));
+  assert.strictEqual(w.screen.placeName, name);
+});
+
+t('a video without a description shows its name alone', function () {
+  var made = catalog();
+  made.videos.forEach(function (video) { delete video.text; });
+  var w = world({ cached: made });
+  w.app.start();
+  w.starts();
+  assert.strictEqual(w.screen.place, '');
+  assert.strictEqual(w.screen.placeName, places.PLACES.es[SPOTS[onScreen(w) - 1]]);
+});
+
+t('the app starts in the language kept and asks for the catalogue in it', function () {
+  var w = world({ language: 'ar' });
+  w.app.start();
+  assert.deepStrictEqual([w.screen.language, w.screen.rtl], ['ar', true]);
+  assert.deepStrictEqual(w.asked, ['ar']);
+  var spanish = world({ cached: null });
+  spanish.app.start();
+  assert.deepStrictEqual([spanish.screen.language, spanish.screen.rtl], ['es', false]);
+  assert.deepStrictEqual(spanish.asked, ['es']);
+});
+
+t('the texts that come later replace those of the stored catalogue', function () {
+  var w = world({ language: 'fr' });
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  var n = onScreen(w);
+  assert.strictEqual(w.screen.place, 'Place ' + n, 'the stored catalogue has no French: English');
+  var fresh = catalog();
+  fresh.lang = 'fr';
+  fresh.texts = { en: fresh.texts.en, fr: {} };
+  fresh.texts.fr['V' + n + '_0'] = 'Lieu ' + n;
+  w.refreshes[0](null, fresh);
+  assert.strictEqual(w.screen.place, 'Lieu ' + n, 'said again at once, since the name stays on screen');
+  assert.strictEqual(w.plays.length, 1, 'the video goes on');
+});
+
+t('a failed refresh leaves the texts as they were', function () {
+  var w = world();
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  var said = w.screen.place;
+  w.refreshes[0](new Error('offline'), catalog());
+  w.refreshes[0](new Error('offline'), null);
+  assert.strictEqual(w.screen.place, said);
+});
+
+t('choosing a language asks for its texts and shows them when they come', function () {
+  var w = world();
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  var n = onScreen(w);
+  w.app.key(OK);
+  choose(w, 'language');
+  choose(w, 'ja');
+  assert.deepStrictEqual([w.screen.language, w.screen.rtl], ['ja', false]);
+  assert.deepStrictEqual(w.asked, ['es', 'ja']);
+  assert.strictEqual(w.screen.place, 'Place ' + n, 'English until the Japanese texts come');
+  assert.strictEqual(w.screen.placeName, places.PLACES.ja[SPOTS[n - 1]], 'the name is in the app and changes at once');
+  assert.strictEqual(w.screen.menu.rows.filter(function (row) { return row.focused; })[0].label, texts.TEXTS.ja.language);
+  var japanese = catalog();
+  japanese.texts = { en: japanese.texts.en, ja: {} };
+  japanese.texts.ja['V' + n + '_0'] = '場所 ' + n;
+  japanese.texts.ja.CatA = '都市';
+  w.refreshes[1](null, japanese);
+  assert.strictEqual(w.screen.place, '場所 ' + n);
+  goTo(w, 'categories');
+  w.app.key(OK);
+  assert.strictEqual(w.screen.menu.rows[0].label, '都市', 'the menu has them too');
+});
+
+t('texts that come for a language already left are not used', function () {
+  var w = world();
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  var n = onScreen(w);
+  w.app.key(OK);
+  choose(w, 'language');
+  choose(w, 'ja');
+  choose(w, 'language');
+  choose(w, 'es');
+  assert.deepStrictEqual(w.asked, ['es', 'ja', 'es']);
+  var japanese = catalog();
+  japanese.texts = { en: japanese.texts.en };
+  w.refreshes[1](null, japanese);
+  assert.strictEqual(w.screen.place, 'Lugar ' + n, 'the late answer is dropped');
+  w.refreshes[2](null, catalog());
+  assert.strictEqual(w.screen.place, 'Lugar ' + n);
+});
+
+t('the lighter 1080p plays Apple\'s smaller file, or the usual one where there is none', function () {
+  var w = world();
+  w.settings.set('quality', 'light');
+  w.app.start();
+  assert.ok(/_2K_HEVC\.mov$/.test(w.lastPlay().url) && w.lastPlay().uhd === false);
+  assert.ok(w.lastPlay().url.indexOf('http://127.0.0.1:18743/') === 0, 'through the service');
+  w.starts();
+  assert.ok(/_2K_HEVC\.mov$/.test(w.prepares[w.prepares.length - 1].url), 'the next one is prepared in it too');
+  w.app.key(OK);
+  goTo(w, 'about');
+  w.app.key(OK);
+  assert.strictEqual(w.screen.menu.rows.filter(function (row) { return row.id === 'qualityInUse'; })[0].value, '1080p Light');
+  var made = catalog();
+  made.videos.forEach(function (video) { delete video.light; });
+  var plain = world({ cached: made });
+  plain.settings.set('quality', 'light');
+  plain.app.start();
+  assert.ok(/_2K\.mov$/.test(plain.lastPlay().url));
+  plain.starts();
+  var plays = plain.plays.length;
+  plain.app.key(OK);
+  goTo(plain, 'about');
+  plain.app.key(OK);
+  assert.strictEqual(plain.screen.menu.rows.filter(function (row) { return row.id === 'qualityInUse'; })[0].value, '1080p');
+  assert.strictEqual(plain.plays.length, plays);
+});
+
+t('going from 1080p to the lighter one plays the video on screen again', function () {
+  var w = world();
+  w.settings.set('quality', 'hd');
+  w.app.start();
+  w.starts();
+  var video = onScreen(w);
+  var plays = w.plays.length;
+  w.app.key(OK);
+  goTo(w, 'quality');
+  w.app.key(OK);
+  w.advance(1000);
+  assert.strictEqual(w.plays.length, plays + 1);
+  assert.ok(/_2K_HEVC\.mov$/.test(w.lastPlay().url));
+  assert.strictEqual(onScreen(w), video, 'the same video');
+});
+
+t('the category pictures are asked through the relay', function () {
+  var made = catalog();
+  made.categories[0].picture = 'https://sylvan.apple.com/Aerials/tok/snapshots/a.jpg';
+  var w = world({ cached: made });
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'categories');
+  assert.strictEqual(w.screen.menu.rows[0].picture, 'http://127.0.0.1:18743/Aerials/tok/snapshots/a.jpg');
 });

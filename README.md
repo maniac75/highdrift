@@ -2,18 +2,21 @@
 
 Apple's aerial videos, full screen, on Samsung TVs (Tizen).
 
-The app reads the catalogue Apple publishes and plays the videos from Apple's servers. It ships no videos or thumbnails of its own, so the whole app is only 0.34 MB.
+The app reads the catalogue Apple publishes and plays the videos from Apple's servers. It ships no videos or thumbnails of its own, so the whole app is only 0.37 MB.
 
 ## What it does
 
-- Plays the videos in random order, with no repeats until every one has been seen.
-- Changes video with a short fade to black (about 1.5 s), using two players on TVs that have them.
-- Shows the place name for a few seconds, always or never, and an optional clock. Up or down shows the name at any time, with the station if there is music.
+- Plays the videos in random order, with no repeats until every one has been seen, and never two of the same place in a row while another place is left.
+- Changes video with a short fade to black (about 1 s on the TVs tested; some videos take longer to start), using two players on TVs that have them.
+- Shows the name of the place and, under it, Apple's description, for a few seconds, always or never, and an optional clock. In about half of the videos the description changes along the way, as new places come into view. Up or down shows it at any time, with the station if there is music.
+- Pauses with the play/pause key; the music stops and comes back with the video.
 - Plays music if you want it: ten free internet radios, off by default (see below).
 - Lets you choose how long each video plays: in full, or 1, 2, 3, 5 or 10 minutes.
-- Speaks English, Spanish, Brazilian Portuguese, French, German and Italian. The place names are Apple's; native speakers have not checked the menu in the last four.
+- Speaks the 39 languages Apple writes its descriptions in, from Arabic to Vietnamese. The descriptions are Apple's. The menu and the short names of the places were translated by machine: only English and Spanish were read by a person, so if you see a mistake in yours, please open an issue.
+- Offers three qualities: 4K, 1080p, and a lighter 1080p (Apple's HEVC file, about a third smaller) for slow connections.
+- Shows the categories with the picture Apple gives for each, loaded from Apple's servers.
 - Lets you repeat the video on screen: it plays again when it ends. Off every time the app opens.
-- Side menu on OK: next video, categories, quality (4K or 1080p), clock, place name, video length, repeat video, sleep timer, music, language, about (versions, maker, website and a Ko-fi QR code), exit. Left and right arrows change video.
+- Side menu on OK: next video, categories, quality, clock, place name, video length, repeat video, sleep timer, music, language, about (versions, the TV's Tizen version, maker, website and a Ko-fi QR code), exit. Left and right arrows change video.
 - Keeps the TV's screen saver off while a video plays and turns it back on when it stops.
 - Says when it is offline and starts again by itself when the connection is back.
 

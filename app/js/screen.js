@@ -1,5 +1,5 @@
-// Everything drawn over the video: the opening title, the place name, the
-// radio station, the clock, the menu panel, the offline message and the shade
+// Everything drawn over the video: the opening title, the place and what is said of it, the
+// radio station, the clock, the pause sign, the menu panel, the offline message and the shade
 // used between videos.
 (function (root) {
   var PLACE_MS = 5000;
@@ -10,7 +10,7 @@
   root.clockText = function (date, language) {
     var h = date.getHours();
     var m = two(date.getMinutes());
-    if (language !== 'en') return two(h) + ':' + m;
+    if (language !== 'en' && language !== 'en-AU') return two(h) + ':' + m;
     return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM');
   };
 
@@ -33,6 +33,7 @@
     function $(id) { return document.getElementById(id); }
     function show(id, on) { $(id).className = on ? 'shown' : ''; }
     var cancelName = {};
+    var pictures = {};
 
     function cell(className, text) {
       var span = document.createElement('span');
@@ -58,7 +59,20 @@
     return {
       splash: function (on) { show('splash', on); },
       shade: function (on) { show('shade', on); },
-      place: function (text, always) { name('place', text, always ? 0 : PLACE_MS); },
+      paused: function (on) { show('paused', on); },
+      // title is the short name of the place, drawn over the text; either may be missing.
+      place: function (text, always, title) {
+        var over = title && title !== text ? title : null;
+        name('placeName', over, always ? 0 : PLACE_MS);
+        // A text with no name over it: the name of the video before leaves no gap.
+        if (text && !over) $('placeName').textContent = '';
+        name('place', text, always ? 0 : PLACE_MS);
+      },
+      // The language of what is drawn: the TV picks its letters by it.
+      language: function (id, rtl) {
+        if (document.documentElement) document.documentElement.lang = id;
+        ['place', 'placeName', 'offline'].forEach(function (each) { $(each).dir = rtl ? 'rtl' : 'ltr'; });
+      },
       // how: 'loading', 'always' or nothing for a moment
       station: function (text, how) { name('station', text, how === 'always' ? 0 : how === 'loading' ? LOADING_MS : PLACE_MS); },
       clock: function (text) {
@@ -73,15 +87,26 @@
         var panel = $('menu');
         if (!view) { show('menu', false); return; }
         while (panel.firstChild) panel.removeChild(panel.firstChild);
+        panel.dir = view.rtl ? 'rtl' : 'ltr';
         panel.appendChild(cell('title', view.title));
+        if (view.above) panel.appendChild(cell('more above', ''));
         view.rows.forEach(function (row) {
           var line = document.createElement('div');
-          line.className = row.focused ? 'row focused' : 'row';
           var value = row.value === true ? '✓' : row.value === false || row.value === null ? '' : row.value;
+          line.className = 'row' + (row.picture ? ' card' + (row.value === false ? ' off' : '') : '') + (row.focused ? ' focused' : '');
+          if (row.picture) {
+            // Held from the first time, so that drawing the page again does not ask for it again.
+            if (!pictures[row.picture]) {
+              pictures[row.picture] = document.createElement('img');
+              pictures[row.picture].src = row.picture;
+            }
+            line.style.backgroundImage = 'linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0) 70%), url("' + row.picture + '")';
+          }
           line.appendChild(cell('label', row.label));
           line.appendChild(cell('value', value));
           panel.appendChild(line);
         });
+        if (view.below) panel.appendChild(cell('more below', ''));
         if (view.picture) {
           var picture = document.createElement('img');
           picture.className = 'picture';

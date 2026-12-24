@@ -1,6 +1,7 @@
 // The order of the videos: shuffled, with no repeats until every video of the
 // chosen categories was seen, even across uses. Seen means shown: a video only
-// passed over gets its turn at the end of the round. The arrows walk the history.
+// passed over gets its turn at the end of the round. Two videos of one place
+// do not follow each other while another place is left. The arrows walk the history.
 (function (root) {
   var HISTORY_KEPT = 100;
 
@@ -43,6 +44,9 @@
         settings.set('seen', settings.get('seen').filter(function (id) { return !inList[id]; }));
         fresh = list.length > 1 ? list.filter(function (video) { return video !== last; }) : list;
       }
+      // Another place than the one on screen, while one is left.
+      var elsewhere = last && last.label ? fresh.filter(function (video) { return video.label !== last.label; }) : fresh;
+      if (elsewhere.length) fresh = elsewhere;
       return fresh[Math.min(fresh.length - 1, Math.floor(random() * fresh.length))];
     }
 

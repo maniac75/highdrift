@@ -1,12 +1,12 @@
 // Reads the catalogue Apple publishes for its aerial videos: a tar archive with
 // entries.json and one binary plist of texts per language. Only what the app
-// needs comes out: categories, two addresses per video and names in six languages.
+// needs comes out: categories, three addresses per video and its texts in English
+// and in one more language, the one the app asks for.
 //
 // Tizen 5.0 runs this on Node 4: ES5 only.
 
-var FORMAT = 2;
-// The app's languages and the folders that hold them, the best one first.
-var LANGUAGES = { en: ['en'], es: ['es_419', 'es'], pt: ['pt_BR'], fr: ['fr'], de: ['de'], it: ['it'] };
+var FORMAT = 4;
+var APPLE = 'https://sylvan.apple.com/';
 var STRINGS = 'TVIdleScreenStrings.bundle/';
 var STRINGS_FILE = '/Localizable.nocache.strings';
 
@@ -106,34 +106,50 @@ function readPlist(data) {
 
 // ── catalogue ──
 
-function texts(found, language) {
-  var file = found[STRINGS + language + '.lproj' + STRINGS_FILE];
+// Apple's folders for one of the app's languages, the best one first. Spanish
+// and Portuguese alone are the American ones.
+function folders(language) {
+  if (language === 'es') return ['es_419', 'es'];
+  if (language === 'pt') return ['pt_BR', 'pt_PT'];
+  if (language === 'es-ES') return ['es'];
+  return [language.replace('-', '_')];
+}
+
+function texts(found, folder) {
+  var file = found[STRINGS + folder + '.lproj' + STRINGS_FILE];
   if (!file) return null;
   var table = readPlist(file);
   return table && typeof table === 'object' ? table : null;
 }
 
-function parseCatalog(archive) {
+function words(table, key) {
+  return typeof key === 'string' && typeof table[key] === 'string' && table[key] ? table[key] : '';
+}
+
+// Opens the archive once and returns read(language), which gives the catalogue
+// with its texts in English and, when Apple has it, in that language:
+// { format, lang, categories: [{ id, name, picture }],
+//   videos: [{ id, category, label, text, uhd, hd, light, points: [{ at, text }] }],
+//   texts: { en: { key: words }, <lang>: { key: words } } }
+// name and text are keys of texts; label is the place in English.
+function openCatalog(archive) {
   var found = untar(archive);
   if (!found['entries.json']) fail('no entries.json');
   var entries;
   try { entries = JSON.parse(found['entries.json'].toString('utf8')); } catch (e) { fail('bad entries.json'); }
   if (!entries || !(entries.assets instanceof Array)) fail('no videos');
-  var tables = {};
-  Object.keys(LANGUAGES).forEach(function (language) {
-    tables[language] = LANGUAGES[language].reduce(function (table, folder) {
-      return table || texts(found, folder);
-    }, null) || {};
-  });
+  var english = texts(found, 'en') || {};
+  var used = [];
 
-  // Adds the name in each language to item; English, or fallback, where one is missing.
-  function named(item, key, fallback) {
-    function read(language, other) {
-      var name = tables[language][key];
-      return typeof name === 'string' && name ? name : other;
-    }
-    var english = read('en', fallback);
-    Object.keys(LANGUAGES).forEach(function (language) { item[language] = read(language, english); });
+  // The key, once English has words for it.
+  function known(key) {
+    if (!words(english, key)) return undefined;
+    if (used.indexOf(key) < 0) used.push(key);
+    return key;
+  }
+
+  function put(item, name, value) {
+    if (value !== undefined && value !== '') item[name] = value;
     return item;
   }
 
@@ -142,8 +158,20 @@ function parseCatalog(archive) {
   }).sort(function (a, b) {
     return (a.preferredOrder || 0) - (b.preferredOrder || 0);
   }).map(function (category) {
-    return named({ id: category.id }, category.localizedNameKey, category.id);
+    var picture = category.previewImage;
+    var item = put({ id: category.id }, 'name', known(category.localizedNameKey));
+    return put(item, 'picture', typeof picture === 'string' && picture.indexOf(APPLE) === 0 ? picture : undefined);
   });
+
+  // The texts Apple gives for later moments of a video, by second.
+  function timed(asset) {
+    var keys = asset.pointsOfInterest || {};
+    return Object.keys(keys).filter(function (at) {
+      return Number(at) > 0 && known(keys[at]);
+    }).sort(function (a, b) { return a - b; }).map(function (at) {
+      return { at: Number(at), text: keys[at] };
+    });
+  }
 
   var videos = [];
   entries.assets.forEach(function (asset) {
@@ -151,17 +179,44 @@ function parseCatalog(archive) {
     var uhd = asset['url-4K-SDR'];
     var hd = asset['url-1080-H264'];
     if (typeof uhd !== 'string' || typeof hd !== 'string') return;
-    var key = asset.pointsOfInterest && asset.pointsOfInterest['0'];
-    var label = typeof asset.accessibilityLabel === 'string' ? asset.accessibilityLabel : '';
-    videos.push(named({
+    var video = {
       id: asset.id,
-      category: asset.categories instanceof Array && typeof asset.categories[0] === 'string' ? asset.categories[0] : '',
-      uhd: uhd,
-      hd: hd
-    }, key, label));
+      category: asset.categories instanceof Array && typeof asset.categories[0] === 'string' ? asset.categories[0] : ''
+    };
+    put(video, 'label', typeof asset.accessibilityLabel === 'string' ? asset.accessibilityLabel : '');
+    put(video, 'text', known(asset.pointsOfInterest && asset.pointsOfInterest['0']));
+    video.uhd = uhd;
+    video.hd = hd;
+    // The same 1080p in a format that weighs less.
+    put(video, 'light', typeof asset['url-1080-SDR'] === 'string' ? asset['url-1080-SDR'] : undefined);
+    var points = timed(asset);
+    if (points.length) video.points = points;
+    videos.push(video);
   });
   if (!videos.length) fail('no playable videos');
-  return { format: FORMAT, categories: categories, videos: videos };
+
+  function only(table) {
+    var kept = {};
+    used.forEach(function (key) { if (words(table, key)) kept[key] = table[key]; });
+    return kept;
+  }
+
+  return function read(language) {
+    var all = { en: only(english) };
+    var lang = 'en';
+    if (typeof language === 'string' && /^[a-z]{2,3}(-[A-Z]{2})?$/.test(language) && language !== 'en') {
+      var table = folders(language).reduce(function (table, folder) { return table || texts(found, folder); }, null);
+      if (table) {
+        all[language] = only(table);
+        lang = language;
+      }
+    }
+    return { format: FORMAT, lang: lang, categories: categories, videos: videos, texts: all };
+  };
 }
 
-module.exports = { FORMAT: FORMAT, parseCatalog: parseCatalog };
+function parseCatalog(archive, language) {
+  return openCatalog(archive)(language);
+}
+
+module.exports = { FORMAT: FORMAT, openCatalog: openCatalog, parseCatalog: parseCatalog };

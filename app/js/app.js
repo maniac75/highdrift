@@ -2,8 +2,8 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '0.2.4';
-  var SERVICE_VERSION = '0.2.0';
+  var APP_VERSION = '1.0.0';
+  var SERVICE_VERSION = '1.0.0';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
   var FAILURES_BEFORE_OFFLINE = 3;
@@ -18,6 +18,8 @@
     var relay = parts.relay;
     var playlist = null;
     var menu = null;
+    var catalog = null;    // the one in use; its texts change with the language
+    var textsToken = 0;
     var serviceUp = false;
     var failures = 0;
     var offlineShown = false;
@@ -31,15 +33,18 @@
     var sleepDeadline = null;
     var cancelLength = null;
     var startedAt = null;  // when the video on screen began; null while it changes
+    var pausedAt = null;   // when the viewer paused; null while it plays
+    var silenced = false;  // the pause stopped the music: it comes back with the video
+    var point = null;      // the timed text on screen; null for the video's first one
     var onScreen = null;   // the last video that appeared: the next is chosen before it leaves
     var asked = null;      // the address the player was last asked for
-    var askedUhd = false;  // whether that address is the 4K one
-    var uhdOnScreen = null; // the quality of the video that appeared last; null before the first
+    var askedQuality = 'hd'; // the quality of that address: 'uhd', 'hd' or 'light'
+    var qualityOnScreen = null; // the quality of the video that appeared last; null before the first
     var cancelQuality = null;
     var station = 'off';
     var sounding = null;   // the name of the station that is heard
 
-    var player = parts.makePlayer({ started: started, ended: ended, failed: failed });
+    var player = parts.makePlayer({ started: started, time: time, ended: ended, failed: failed });
     var radio = parts.makeRadio({ started: function (playing) { sounding = playing.name; showStation(); } });
 
     function say(key) { return parts.text(settings.get('language'), key); }
@@ -51,27 +56,32 @@
 
     // ── Videos ──
 
-    function wantsUhd() {
-      return settings.get('quality') === 'auto' && serviceUp && !!tv.isUhd();
+    // 'uhd', 'hd' or 'light' for this video: 4K needs the service and a 4K TV,
+    // and the lighter 1080p a video that Apple gives in it.
+    function qualityFor(video) {
+      var chosen = settings.get('quality');
+      if (chosen === 'auto') return serviceUp && !!tv.isUhd() ? 'uhd' : 'hd';
+      return chosen === 'light' && video.light ? 'light' : 'hd';
     }
 
-    function address(video, uhd) {
-      return relay.urlFor(uhd ? video.uhd : video.hd);
+    function address(video, quality) {
+      return relay.urlFor(quality === 'uhd' ? video.uhd : quality === 'light' ? video.light : video.hd);
     }
 
     function show(video) {
       var token = ++playToken;
       leaveVideo();
+      if (silenced) playMusic();
       asked = null;
       // The name belongs to the video that is leaving: it goes with it.
       screen.place(null);
       relay.ensure(function (up) {
         if (token !== playToken || exiting || hiddenNow) return;
         serviceUp = up;
-        var uhd = wantsUhd();
-        asked = address(video, uhd);
-        askedUhd = uhd;
-        player.play(asked, { uhd: uhd });
+        var quality = qualityFor(video);
+        asked = address(video, quality);
+        askedQuality = quality;
+        player.play(asked, { uhd: quality === 'uhd' });
       });
     }
 
@@ -81,8 +91,8 @@
       relay.ensure(function (up) {
         if (token !== playToken || exiting || hiddenNow) return;
         serviceUp = up;
-        var uhd = wantsUhd();
-        player.prepare(address(video, uhd), { uhd: uhd });
+        var quality = qualityFor(video);
+        player.prepare(address(video, quality), { uhd: quality === 'uhd' });
       });
     }
 
@@ -95,7 +105,7 @@
       cancelQuality = tv.wait(PREPARE_AFTER_MS, function () {
         cancelQuality = null;
         if (token !== playToken || offlineShown) return;
-        if (startedAt !== null && wantsUhd() !== uhdOnScreen) show(playlist.current());
+        if (startedAt !== null && qualityFor(playlist.current()) !== qualityOnScreen) show(playlist.current());
         else prepareNext();
       });
     }
@@ -111,7 +121,7 @@
 
     function started(url) {
       if (url !== asked) return;
-      uhdOnScreen = askedUhd;
+      qualityOnScreen = askedQuality;
       failures = 0;
       playlist.shown();
       cancelRetry = cancel(cancelRetry);
@@ -124,6 +134,7 @@
       startedAt = tv.now();
       armLength(0);
       onScreen = playlist.current();
+      point = null;
       if (alwaysNamed() || settings.get('place') && !menu.isOpen()) showName();
       prepareNext();
     }
@@ -132,8 +143,58 @@
 
     function showName() {
       if (startedAt === null) return;
-      screen.place(onScreen[settings.get('language')] || onScreen.en, alwaysNamed());
+      showPlace();
       showStation();
+    }
+
+    // A text of the catalogue: in the language chosen, else in English.
+    function words(key) {
+      var all = catalog.texts;
+      var chosen = settings.get('language');
+      return key && (all[chosen] && all[chosen][key] || all.en[key]) || '';
+    }
+
+    // The short name of the place over what Apple says of this moment.
+    function showPlace() {
+      var said = point || onScreen;
+      screen.place(words(said.text), alwaysNamed(), parts.placeName(settings.get('language'), onScreen.label));
+    }
+
+    // Apple's texts follow the video: each one shows when its moment comes.
+    function time(url, ms) {
+      if (startedAt === null || url !== asked) return;
+      var now = null;
+      (onScreen.points || []).forEach(function (each) { if (each.at * 1000 <= ms) now = each; });
+      if (now === point) return;
+      point = now;
+      if (alwaysNamed() || settings.get('place') && !menu.isOpen()) showPlace();
+    }
+
+    // ── Pause ──
+
+    // The screen saver may come during a pause: a still picture can mark the screen.
+    function pause() {
+      if (startedAt === null || pausedAt !== null || !player.pause()) return;
+      pausedAt = tv.now();
+      cancelLength = cancel(cancelLength);
+      if (station !== 'off') { stopMusic(); silenced = true; }
+      screen.paused(true);
+      tv.screenSaver(true);
+    }
+
+    function resume() {
+      if (pausedAt === null) return;
+      startedAt += tv.now() - pausedAt;
+      endPause();
+      tv.screenSaver(false);
+      player.resume();
+      if (silenced) playMusic();
+      armLength(0);
+    }
+
+    function endPause() {
+      pausedAt = null;
+      screen.paused(false);
     }
 
     // Goes wherever the place name goes.
@@ -149,6 +210,7 @@
 
     function leaveVideo() {
       startedAt = null;
+      if (pausedAt !== null) endPause();
       cancelLength = cancel(cancelLength);
     }
 
@@ -156,7 +218,7 @@
     function armLength(atLeast) {
       var minutes = settings.get('length');
       cancelLength = cancel(cancelLength);
-      if (!minutes || startedAt === null || settings.get('repeat')) return;
+      if (!minutes || startedAt === null || pausedAt !== null || settings.get('repeat')) return;
       cancelLength = tv.wait(Math.max(atLeast, startedAt + minutes * MINUTE - tv.now()), function () {
         cancelLength = null;
         show(playlist.next());
@@ -191,6 +253,7 @@
     // Plays what the settings say. The videos never wait for it.
     function playMusic() {
       var chosenStation = settings.get('music');
+      silenced = false;
       if (chosenStation === 'off') stopMusic();
       else radio.play(chosenStation);
       station = chosenStation;
@@ -214,22 +277,47 @@
 
     // ── Catalogue ──
 
-    function begin(catalog) {
+    function begin(first) {
+      catalog = first;
       playlist = parts.createPlaylist(catalog, settings, parts.random);
       menu = parts.createMenu(settings, catalog, {
         appVersion: parts.appVersion,
+        platform: parts.platform || '',
         serviceVersion: function () { return serviceUp ? parts.serviceVersion : null; },
-        qualityInUse: function () { return (uhdOnScreen === null ? wantsUhd() : uhdOnScreen) ? 'uhd' : 'hd'; },
+        qualityInUse: function () { return qualityOnScreen === null ? qualityFor(playlist.current()) : qualityOnScreen; },
+        address: relay.urlFor,
         wait: tv.wait
       }, chosen);
       show(playlist.current());
     }
 
     function loadCatalog() {
-      parts.catalogStore.refresh(function (error, catalog) {
-        if (exiting || playlist) return;
-        if (catalog) begin(catalog);
+      var token = ++textsToken;
+      parts.catalogStore.refresh(settings.get('language'), function (error, fresh) {
+        if (exiting || playlist || token !== textsToken) return;
+        if (fresh) begin(fresh);
         else goOffline(loadCatalog);
+      });
+    }
+
+    // ── Language ──
+
+    function speak() {
+      var chosen = settings.get('language');
+      var known = (parts.languages || []).filter(function (each) { return each.id === chosen; })[0];
+      screen.language(chosen, !!(known && known.rtl));
+    }
+
+    // The catalogue in use keeps its videos; only the texts change, when they
+    // come and unless another language was chosen meanwhile. Until then the
+    // texts it lacks show in English.
+    function fetchTexts() {
+      var token = ++textsToken;
+      parts.catalogStore.refresh(settings.get('language'), function (error, fresh) {
+        if (exiting || error || !fresh || !catalog || token !== textsToken) return;
+        catalog.texts = fresh.texts;
+        if (startedAt !== null && alwaysNamed()) showPlace();
+        drawMenu();
       });
     }
 
@@ -244,7 +332,8 @@
       else if (what === 'length' || what === 'repeat') armLength(LENGTH_SETTLE_MS);
       else if (what === 'sleep') armSleep();
       else if (what === 'music') changeMusic();
-      else if (what === 'display') {
+      else if (what === 'display' || what === 'language') {
+        if (what === 'language') { speak(); fetchTexts(); }
         drawClock();
         if (alwaysNamed()) showName();
         else {
@@ -269,6 +358,10 @@
         if (!alwaysNamed()) screen.place(null);
       } else if (action === 'name') {
         showName();
+      } else if (action === 'pause' || action === 'playpause' && pausedAt === null) {
+        pause();
+      } else if (action === 'play' || action === 'playpause') {
+        resume();
       } else if (action === 'next') {
         show(playlist.next());
       } else if (action === 'previous') {
@@ -329,13 +422,14 @@
 
     return {
       start: function () {
+        speak();
         drawClock();
         armSleep();
         if (settings.get('music') !== 'off') playMusic();
         var cached = parts.catalogStore.cached();
         if (cached) {
           begin(cached);
-          parts.catalogStore.refresh(function () {});
+          fetchTexts();
         } else {
           loadCatalog();
         }
@@ -408,10 +502,10 @@
       }
     });
 
-    var catalogStore = HD.createCatalogStore(storage, function (done) {
+    var catalogStore = HD.createCatalogStore(storage, function (language, done) {
       relay.ensure(function (up) {
         if (!up) { done(new Error('no relay')); return; }
-        request('GET', base + '/catalog', function (status, body) {
+        request('GET', base + '/catalog?lang=' + encodeURIComponent(language), function (status, body) {
           if (status !== 200) { done(new Error('catalogue ' + status)); return; }
           var catalog = null;
           try { catalog = JSON.parse(body); } catch (e) { done(e); return; }
@@ -421,11 +515,14 @@
     });
 
     var screen = HD.createScreen(document);
-    var samsung = HD.samsungTv(webapis, document, document.getElementById('players'), screen.shade, wait);
+    var platform = HD.platformVersion(String(quietly(function () { return tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version'); }) || '')) ||
+      HD.platformVersion(String(quietly(function () { return navigator.userAgent; }) || ''));
+    var samsung = HD.samsungTv(webapis, document, document.getElementById('players'), screen.shade, wait, HD.looksFirst(platform));
     var language = quietly(function () { return navigator.language; }) || '';
 
     var app = createApp({
       appVersion: APP_VERSION,
+      platform: platform,
       serviceVersion: SERVICE_VERSION,
       settings: HD.createSettings(storage, language),
       catalogStore: catalogStore,
@@ -453,6 +550,8 @@
       createMenu: HD.createMenu,
       keyAction: HD.keyAction,
       text: HD.text,
+      languages: HD.LANGUAGES,
+      placeName: HD.placeName,
       clockText: HD.clockText,
       random: Math.random
     });

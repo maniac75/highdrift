@@ -1,16 +1,22 @@
 // The side menu. It knows its rows, which one has the focus and what each
 // choice changes; drawing it is the screen's job and acting on it the app's.
 (function (root) {
-  var text = root.text || require('./texts').text;
+  var speech = root.text ? root : require('./texts');
+  var text = speech.text;
+  var LANGUAGES = speech.LANGUAGES;
   var STATIONS = root.STATIONS || require('./radio').STATIONS;
   var CLOSE_AFTER_MS = 10000;
   var SLEEP = [0, 30, 60, 120];
   var LENGTH = [0, 1, 2, 3, 5, 10];
   var PLACE = [true, 'always', false];
-  var LANGUAGES = { en: 'English', es: 'Español', pt: 'Português', fr: 'Français', de: 'Deutsch', it: 'Italiano' };
+  var QUALITY = ['auto', 'hd', 'light'];
+  var QUALITY_NAMES = { auto: '4K', uhd: '4K', hd: '1080p', light: '1080p Light' };
+  // The rows of a page that fit on the screen.
+  var VISIBLE = 13;
 
-  // info: { appVersion, serviceVersion(), qualityInUse(), wait(ms, fn) -> cancel }
-  // emit: 'next'|'filter'|'quality'|'length'|'repeat'|'sleep'|'music'|'display'|'exit'|'closed'
+  // info: { appVersion, serviceVersion(), qualityInUse(), platform, address(url), wait(ms, fn) -> cancel }
+  // emit: 'next'|'filter'|'quality'|'length'|'repeat'|'sleep'|'music'|'language'|'display'|'exit'|'closed'
+  // The texts of the catalogue are read at each view: the app may change them.
   root.createMenu = function (settings, catalog, info, emit) {
     var open = false;
     var page = 'main';
@@ -29,6 +35,23 @@
 
     function placeText(when) { return say(when === 'always' ? 'always' : when ? 'briefly' : 'no'); }
 
+    function language() {
+      var chosen = settings.get('language');
+      return LANGUAGES.filter(function (each) { return each.id === chosen; })[0] || LANGUAGES[0];
+    }
+
+    function languageRows() {
+      var chosen = language().id;
+      return LANGUAGES.map(function (each) { return { id: each.id, label: each.name, value: each.id === chosen }; });
+    }
+
+    // A name of the catalogue: in the language chosen, else in English.
+    function words(key) {
+      var all = catalog.texts || {};
+      var chosen = settings.get('language');
+      return key && (all[chosen] && all[chosen][key] || all.en && all.en[key]) || '';
+    }
+
     function after(list, value) { return list[(list.indexOf(value) + 1) % list.length]; }
 
     function musicRows() {
@@ -46,15 +69,16 @@
     function mainRows() {
       var rows = [
         { id: 'next', label: say('next') },
-        { id: 'categories', label: say('categories'), value: '›' },
-        { id: 'quality', label: say('quality'), value: say(settings.get('quality') === 'hd' ? 'qualityHd' : 'qualityAuto') },
+        { id: 'categories', label: say('categories'), value: language().rtl ? '‹' : '›' },
+        { id: 'quality', label: say('quality'), value: QUALITY_NAMES[settings.get('quality')] },
         { id: 'clock', label: say('clock'), value: say(settings.get('clock') ? 'on' : 'off') },
         { id: 'place', label: say('place'), value: placeText(settings.get('place')) },
         { id: 'length', label: say('length'), value: lengthText(settings.get('length')) },
         { id: 'repeat', label: say('repeat'), value: say(settings.get('repeat') ? 'on' : 'off') },
         { id: 'sleep', label: say('sleep'), value: sleepText(settings.get('sleep')) },
         { id: 'music', label: say('music'), value: musicText() },
-        { id: 'language', label: say('language'), value: LANGUAGES[settings.get('language')] }
+        // The region stays on the page of languages: here the line is short.
+        { id: 'language', label: say('language'), value: language().name.replace(/\s*[(（].*$/, '') }
       ];
       rows.push({ id: 'about', label: say('about') }, { id: 'exit', label: say('exit') });
       return rows;
@@ -62,10 +86,10 @@
 
     function categoryRows() {
       var chosen = settings.get('categories');
-      var language = settings.get('language');
       return (catalog.categories || []).map(function (category) {
-        return { id: category.id, label: category[language] || category.en || category.id,
-          value: !chosen.length || chosen.indexOf(category.id) >= 0 };
+        return { id: category.id, label: words(category.name) || category.id,
+          value: !chosen.length || chosen.indexOf(category.id) >= 0,
+          picture: category.picture && info.address ? info.address(category.picture) : null };
       });
     }
 
@@ -74,17 +98,19 @@
       return [
         { id: 'appVersion', label: say('appVersion'), value: info.appVersion },
         { id: 'serviceVersion', label: say('serviceVersion'), value: service || say('noService') },
-        { id: 'qualityInUse', label: say('qualityInUse'), value: info.qualityInUse() === 'uhd' ? '4K' : '1080p' },
+        { id: 'qualityInUse', label: say('qualityInUse'), value: QUALITY_NAMES[info.qualityInUse()] || QUALITY_NAMES.hd }
+      ].concat(info.platform ? [{ id: 'platform', label: 'Tizen', value: info.platform }] : [], [
         { id: 'madeBy', label: say('madeBy'), value: 'maniac75' },
         { id: 'website', label: say('website'), value: 'maniac75.com' },
         { id: 'support', label: say('support'), value: 'ko-fi.com/maniac75' }
-      ];
+      ]);
     }
 
     function rows() {
       if (page === 'categories') return categoryRows();
       if (page === 'about') return aboutRows();
       if (page === 'music') return musicRows();
+      if (page === 'language') return languageRows();
       return mainRows();
     }
 
@@ -92,6 +118,7 @@
       if (page === 'categories') return say('categories');
       if (page === 'about') return say('about');
       if (page === 'music') return say('music');
+      if (page === 'language') return say('language');
       return say('title');
     }
 
@@ -143,6 +170,12 @@
       emit('music');
     }
 
+    function chooseLanguage(id) {
+      settings.set('language', id);
+      back();
+      emit('language');
+    }
+
     function chooseMain(id) {
       if (id === 'next' || id === 'exit') {
         close();
@@ -152,8 +185,11 @@
       } else if (id === 'music') {
         enter(id);
         musicRows().forEach(function (row, i) { if (row.value) focus = i; });
+      } else if (id === 'language') {
+        enter(id);
+        languageRows().forEach(function (row, i) { if (row.value) focus = i; });
       } else if (id === 'quality') {
-        settings.set('quality', settings.get('quality') === 'hd' ? 'auto' : 'hd');
+        settings.set('quality', after(QUALITY, settings.get('quality')));
         emit('quality');
       } else if (id === 'clock') {
         settings.set('clock', !settings.get('clock'));
@@ -170,9 +206,6 @@
       } else if (id === 'length') {
         settings.set('length', after(LENGTH, settings.get('length')));
         emit('length');
-      } else if (id === 'language') {
-        settings.set('language', after(Object.keys(LANGUAGES), settings.get('language')));
-        emit('display');
       }
     }
 
@@ -200,18 +233,25 @@
           if (page === 'main') chooseMain(list[focus].id);
           else if (page === 'categories') toggleCategory(list[focus].id);
           else if (page === 'music') chooseStation(list[focus].id);
+          else if (page === 'language') chooseLanguage(list[focus].id);
         }
       },
       view: function () {
         if (!open) return null;
         var list = rows();
         clamp(list.length);
+        // A page longer than the screen shows the rows around the focus.
+        var first = Math.min(Math.max(0, focus - Math.floor(VISIBLE / 2)), Math.max(0, list.length - VISIBLE));
         return {
           title: title(),
           picture: page === 'about' ? 'kofi-qr.png' : null,
-          rows: list.map(function (row, i) {
+          rtl: !!language().rtl,
+          total: list.length,
+          above: first > 0,
+          below: first + VISIBLE < list.length,
+          rows: list.slice(first, first + VISIBLE).map(function (row, i) {
             return { id: row.id, label: row.label, value: row.value === undefined ? null : row.value,
-              focused: page !== 'about' && i === focus };
+              picture: row.picture || null, focused: page !== 'about' && first + i === focus };
           })
         };
       }

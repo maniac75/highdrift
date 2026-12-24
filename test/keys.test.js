@@ -17,8 +17,16 @@ t('with the menu closed: up and down show the place name', function () {
 });
 
 t('with the menu closed: Back, Exit and any other key leave', function () {
-  [BACK, EXIT, 403, 10252, 65, 0].forEach(function (code) {
+  [BACK, EXIT, 403, 413, 65, 0].forEach(function (code) {
     assert.strictEqual(keyAction(code, false), 'exit', 'key ' + code);
+  });
+});
+
+t('play and pause keys work with the menu open or closed', function () {
+  [true, false].forEach(function (menuOpen) {
+    assert.strictEqual(keyAction(10252, menuOpen), 'playpause');
+    assert.strictEqual(keyAction(415, menuOpen), 'play');
+    assert.strictEqual(keyAction(19, menuOpen), 'pause');
   });
 });
 
