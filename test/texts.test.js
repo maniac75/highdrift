@@ -81,3 +81,26 @@ t('a place is named in the language chosen; one the app does not know keeps Appl
   assert.strictEqual(places.placeName('es', 'A place Apple adds next year'), 'A place Apple adds next year');
   assert.strictEqual(places.placeName('es', undefined), '');
 });
+
+t('the genre of meditation has its name in the language of the menu', function () {
+  assert.strictEqual(texts.text('en', 'meditation'), 'Meditation');
+  assert.strictEqual(texts.text('es', 'meditation'), 'Meditación');
+  assert.strictEqual(texts.text('ja', 'meditation'), '瞑想');
+});
+
+t('the two groups of a search have their names in the language of the menu', function () {
+  assert.strictEqual(texts.text('en', 'byName'), 'By name');
+  assert.strictEqual(texts.text('en', 'byTag'), 'By tag');
+  assert.strictEqual(texts.text('es', 'byName'), 'Por nombre');
+  assert.strictEqual(texts.text('es', 'byTag'), 'Por etiqueta');
+});
+
+t('the history of searches can be cleared, in the language of the menu', function () {
+  assert.strictEqual(texts.text('en', 'clearSearches'), 'Clear history');
+  assert.strictEqual(texts.text('es', 'clearSearches'), 'Borrar historial');
+});
+
+t('a list can be reloaded, in the language of the menu', function () {
+  assert.strictEqual(texts.text('en', 'reload'), 'Reload list');
+  assert.strictEqual(texts.text('es', 'reload'), 'Recargar lista');
+});

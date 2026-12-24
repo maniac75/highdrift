@@ -56,6 +56,31 @@
       });
     }
 
+    // The field a name is typed in: made once, put on the menu panel while a page asks.
+    var field = null;
+    var asking = false;
+    var heard = {};
+
+    function makeField() {
+      var made = document.createElement('input');
+      made.type = 'text';
+      made.className = 'field';
+      made.maxLength = 40;
+      made.setAttribute('autocomplete', 'off');
+      made.setAttribute('autocapitalize', 'off');
+      made.setAttribute('spellcheck', 'false');
+      made.addEventListener('input', function () { if (asking && heard.typed) heard.typed(); });
+      made.addEventListener('blur', function () { if (asking && heard.left) heard.left(); });
+      return made;
+    }
+
+    // Taking the cursor away sends the TV's keyboard away too.
+    function stopAsking() {
+      if (!asking) return;
+      asking = false;
+      field.blur();
+    }
+
     return {
       splash: function (on) { show('splash', on); },
       shade: function (on) { show('shade', on); },
@@ -74,7 +99,14 @@
         ['place', 'placeName', 'offline'].forEach(function (each) { $(each).dir = rtl ? 'rtl' : 'ltr'; });
       },
       // how: 'loading', 'always' or nothing for a moment
-      station: function (text, how) { name('station', text, how === 'always' ? 0 : how === 'loading' ? LOADING_MS : PLACE_MS); },
+      // genre, when the station has one, has a line of its own over it.
+      station: function (text, how, genre) {
+        var ms = how === 'always' ? 0 : how === 'loading' ? LOADING_MS : PLACE_MS;
+        // A station with no genre has no empty line over it.
+        if (text && !genre) $('genre').textContent = '';
+        name('genre', text && genre ? genre : null, ms);
+        name('station', text, ms);
+      },
       clock: function (text) {
         if (text) $('clock').textContent = text;
         show('clock', !!text);
@@ -83,9 +115,16 @@
         if (text) $('offline').textContent = text;
         show('offline', !!text);
       },
+      // What was typed in the field of a page that asks for a name.
+      asked: function () { return field ? field.value : ''; },
+      // heard: { typed(), left() }: a letter came, or the cursor left the field by itself.
+      typing: function (handlers) { heard = handlers || {}; },
       menu: function (view) {
         var panel = $('menu');
-        if (!view) { show('menu', false); return; }
+        if (!view) { stopAsking(); show('menu', false); return; }
+        // The field is on the screen: drawing the page again would take the TV's keyboard away.
+        if (view.ask && asking) return;
+        stopAsking();
         while (panel.firstChild) panel.removeChild(panel.firstChild);
         panel.dir = view.rtl ? 'rtl' : 'ltr';
         panel.appendChild(cell('title', view.title));
@@ -114,6 +153,14 @@
           panel.appendChild(picture);
         }
         show('menu', true);
+        if (view.ask) {
+          if (!field) field = makeField();
+          field.value = '';
+          panel.appendChild(field);
+          asking = true;
+          // The cursor in a field brings the TV's keyboard up.
+          field.focus();
+        }
       }
     };
   };

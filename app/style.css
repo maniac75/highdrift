@@ -60,22 +60,30 @@ html, body {
 #names, #clock { position: absolute; bottom: 64px; z-index: 4; }
 /* A long text takes two lines and pushes the name of the place and the station up. */
 #names { left: 80px; width: 1240px; }
-#place, #placeName, #station, #clock {
+#place, #placeName, #station, #genre, #clock {
   font-size: 34px; line-height: 44px; font-weight: 400;
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 1px 6px rgba(0, 0, 0, 0.85), 0 2px 18px rgba(0, 0, 0, 0.8);
   opacity: 0; transition: opacity 1.6s ease-out;
 }
-#station { margin-bottom: 8px; font-size: 28px; color: rgba(255, 255, 255, 0.8); }
+/* The station and, after it, the song: one line, cut short when the song is long. Over it, its genre. */
+#station, #genre {
+  font-size: 28px; color: rgba(255, 255, 255, 0.8);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* Room for the shadow of the letters, which the cut would otherwise trim. */
+  padding: 12px 24px; margin: -12px -24px -4px;
+}
 #clock { right: 80px; color: rgba(255, 255, 255, 0.7); font-variant-numeric: tabular-nums; }
 /* The short name of the place, over what is said of it. */
 /* The same letters as the description, a little larger. No bold: the TV of 2019 draws it in another typeface. */
 #placeName { font-size: 40px; line-height: 50px; }
 /* Arabic and Hebrew keep their own order but stay on the left, where the names are. */
 #place, #placeName { text-align: left; }
-#place.shown, #placeName.shown, #station.shown { opacity: 1; transition-duration: 0.6s; }
-#place.gone, #placeName.gone, #station.gone { transition-duration: 0.3s; }
+#place.shown, #placeName.shown, #station.shown, #genre.shown { opacity: 1; transition-duration: 0.6s; }
+#place.gone, #placeName.gone, #station.gone, #genre.gone { transition-duration: 0.3s; }
 /* A name that is not shown takes no room, so the station sits right over the text. */
-#placeName:empty { display: none; }
+#placeName:empty, #genre:empty { display: none; }
+/* The two lines of the music sit as close as two lines of one text. */
+#genre { margin-bottom: -24px; }
 #clock.shown { opacity: 1; }
 
 /* Two bars, top left: the menu opens on the right and the names are below. */
@@ -110,9 +118,20 @@ html, body {
   font-size: 30px; border-left: 6px solid transparent;
 }
 #menu .row.focused { background: rgba(255, 255, 255, 0.16); border-left-color: #fff; }
-#menu .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#menu .value { margin-left: 24px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; }
+#menu .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A value is cut at six tenths of its row: the name of a station must not push "Music" out. */
+#menu .value {
+  flex: none; max-width: 60%; margin-left: 24px; color: rgba(255, 255, 255, 0.62);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 #menu .row.focused .value { color: #fff; }
+/* Where the name of a station is typed, with the TV's own keyboard. */
+#menu .field {
+  display: block; box-sizing: border-box; width: 488px; height: 76px; margin: 8px 56px 0; padding: 0 20px;
+  font-family: inherit; font-size: 32px; color: #fff; caret-color: #fff;
+  background: rgba(255, 255, 255, 0.14); border: 0; border-bottom: 4px solid #fff; border-radius: 0;
+  outline: none; -webkit-appearance: none;
+}
 /* Scripts that join their letters, or stack them, must not be spread out. */
 #menu:lang(ar) .title, #menu:lang(he) .title, #menu:lang(hi) .title, #menu:lang(th) .title { letter-spacing: 0; }
 #menu[dir="rtl"] .value { margin-left: 0; margin-right: 24px; }

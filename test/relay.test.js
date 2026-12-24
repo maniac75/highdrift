@@ -69,8 +69,8 @@ t('ready reports name and version', function (done) {
   withRelay({}, null, function (on) {
     call(on.port, 'GET', '/ready?1', {}, function (res, body) {
       assert.strictEqual(res.statusCode, 200);
-      assert.deepEqual(JSON.parse(body), { name: 'highdrift', version: '1.0.0' });
-      assert.strictEqual(service.VERSION, '1.0.0');
+      assert.deepEqual(JSON.parse(body), { name: 'highdrift', version: '1.1.10' });
+      assert.strictEqual(service.VERSION, '1.1.10');
       assert.strictEqual(res.headers['access-control-allow-origin'], '*');
       assert.strictEqual(res.headers['cache-control'], 'no-store');
       on.end(done);

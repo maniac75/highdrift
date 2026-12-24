@@ -10,7 +10,7 @@ var places = require('../app/js/places');
 var screenModule = require('../app/js/screen');
 var relayService = require('../service/relay');
 
-var OK = 13, LEFT = 37, RIGHT = 39, DOWN = 40, BACK = 10009, VOLUME_UP = 447;
+var OK = 13, LEFT = 37, UP = 38, RIGHT = 39, DOWN = 40, BACK = 10009, VOLUME_UP = 447;
 var MINUTE = 60000;
 
 function memoryStorage() {
@@ -56,6 +56,13 @@ function world(options) {
     plays: [],
     prepares: [],
     radio: [],
+    songs: [],
+    genres: [],
+    searches: [],
+    nearby: [],
+    typed: '',
+    field: null,
+    counted: [],
     events: null,
     screen: { offline: null, place: null, clock: null, splash: true, menu: null, station: null, paused: false },
     now: function () { return now + asleep; },
@@ -96,6 +103,11 @@ function world(options) {
       refresh: function (language, done) { w.asked.push(language); w.refreshes.push(done); }
     },
     relay: {
+      song: function (url, done) { w.songs.push({ url: url, done: done }); },
+      stations: function (genre, done, language, fresh) { w.genres.push({ genre: genre, done: done, language: language, fresh: fresh }); },
+      search: function (words, done, by) { w.searches.push({ words: words, done: done, by: by }); },
+      near: function (country, done, fresh) { w.nearby.push({ country: country, done: done, fresh: fresh }); },
+      chose: function (id) { w.counted.push(id); },
       ensure: function (done) { log.push('ensure'); done(w.up); },
       urlFor: function (url) {
         return (w.up ? 'http://127.0.0.1:18743/' : 'http://sylvan.apple.com/') + url.slice('https://sylvan.apple.com/'.length);
@@ -111,22 +123,26 @@ function world(options) {
         stop: function () { log.push('stop'); }
       };
     },
-    stationById: require('../app/js/radio').stationById,
+    chosenStation: require('../app/js/radio').chosenStation,
+    stationBeside: require('../app/js/radio').stationBeside,
+    genreName: require('../app/js/radio').genreName,
     makeRadio: function (events) {
       w.radioEvents = events;
       return {
-        play: function (id) { w.radio.push(id); },
+        play: function (station) { w.radio.push(station.id); w.played = station; },
         stop: function () { w.radio.push('stop'); }
       };
     },
     screen: {
-      station: function (text, how) { w.screen.station = text; w.screen.stationHow = how || null; },
+      station: function (text, how, genre) { w.screen.station = text; w.screen.stationHow = how || null; w.screen.genre = genre || null; },
       paused: function (on) { w.screen.paused = on; },
       splash: function (on) { w.screen.splash = on; },
       place: function (text, always, title) { w.screen.place = text; w.screen.placeStays = !!always; w.screen.placeName = title || null; },
       language: function (id, rtl) { w.screen.language = id; w.screen.rtl = !!rtl; },
       clock: function (text) { w.screen.clock = text; },
       menu: function (view) { w.screen.menu = view; },
+      asked: function () { return w.typed; },
+      typing: function (handlers) { w.field = handlers; },
       offline: function (text) { w.screen.offline = text; log.push(text ? 'offline' : 'online'); },
       shade: function () {}
     },
@@ -147,6 +163,8 @@ function world(options) {
     random: function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
   };
   if (options.tvTime) parts.tv.localTime = options.tvTime;
+  if (options.country) parts.country = options.country;
+  if (options.lists) parts.lists = options.lists;
   w.app = app.createApp(parts);
   return w;
 }
@@ -560,6 +578,7 @@ t('a station chosen in the menu plays, says it is loading and then its name; Off
   w.starts();
   w.app.key(OK);
   choose(w, 'music');
+  choose(w, 'earlier');
   choose(w, 'jazz');
   assert.strictEqual(w.radio.pop(), 'jazz');
   assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Cargando…');
@@ -580,7 +599,9 @@ t('choosing the station already on does not say it is loading', function () {
   w.screen.station = null;
   w.app.key(OK);
   choose(w, 'music');
-  w.app.key(OK);
+  choose(w, 'earlier');
+  choose(w, 'jazz');
+  assert.strictEqual(w.settings.get('music'), 'jazz');
   assert.strictEqual(w.screen.station, null);
 });
 
@@ -811,8 +832,8 @@ t('the place row acts at once: Always shows the name, No takes it away, a new la
   assert.strictEqual(w.screen.place, null);
 });
 
-t('up or down shows the place name for a moment, even with No', function () {
-  [38, DOWN].forEach(function (code) {
+t('up shows the place name for a moment, even with No', function () {
+  [UP].forEach(function (code) {
     var w = world();
     w.settings.set('place', false);
     w.app.start();
@@ -854,8 +875,8 @@ t('the station name comes with the place name, and stays with it', function () {
   choose(w, 'place');
   assert.strictEqual(w.screen.station, null, 'No takes both away');
   w.app.key(BACK);
-  w.app.key(DOWN);
-  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz', 'down shows both');
+  w.app.key(UP);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz', 'up shows both');
   assert.strictEqual(w.screen.stationHow, null, 'for a moment');
 });
 
@@ -865,16 +886,17 @@ t('the place name brings no station before it sounds, nor once it is off', funct
   w.starts();
   w.app.key(OK);
   choose(w, 'music');
+  choose(w, 'earlier');
   choose(w, 'jazz');
   w.app.key(BACK);
-  w.app.key(DOWN);
+  w.app.key(UP);
   assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Cargando…', 'still loading');
   w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
   w.app.key(OK);
   choose(w, 'music');
   choose(w, 'off');
   w.app.key(BACK);
-  w.app.key(DOWN);
+  w.app.key(UP);
   assert.strictEqual(w.screen.station, null);
 });
 
@@ -886,13 +908,14 @@ t('a new station does not show the name of the one before while it loads', funct
   w.radioEvents.started({ id: 'jazz', name: 'Radio Swiss Jazz' });
   w.app.key(OK);
   choose(w, 'music');
+  choose(w, 'earlier');
   choose(w, 'pop');
   w.app.key(BACK);
-  w.app.key(DOWN);
+  w.app.key(UP);
   assert.strictEqual(w.screen.station, 'Radio Swiss Pop · Cargando…');
 });
 
-var PLAYPAUSE = 10252, PLAY = 415, PAUSE = 19, UP = 38;
+var PLAYPAUSE = 10252, PLAY = 415, PAUSE = 19;
 
 t('the pause key stops the video, says so and lets the screen saver come', function () {
   var w = world();
@@ -1223,4 +1246,443 @@ t('the category pictures are asked through the relay', function () {
   w.app.key(OK);
   choose(w, 'categories');
   assert.strictEqual(w.screen.menu.rows[0].picture, 'http://127.0.0.1:18743/Aerials/tok/snapshots/a.jpg');
+});
+
+// ── The song on the radio ──
+
+var JAZZ = { id: 'jazz', name: 'Radio Swiss Jazz', url: 'http://stream.example/jazz' };
+var POP = { id: 'pop', name: 'Radio Swiss Pop', url: 'http://stream.example/pop' };
+
+function lastSong(w) { return w.songs[w.songs.length - 1]; }
+
+t('the song the station says it plays shows after its name, and is asked for again every ten seconds', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  assert.strictEqual(w.songs.length, 0, 'nothing is asked before the station sounds');
+  w.radioEvents.started(JAZZ);
+  assert.strictEqual(w.songs.length, 1);
+  assert.strictEqual(w.songs[0].url, 'http://stream.example/jazz');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz', 'the name does not wait for the song');
+  w.songs[0].done('S26 - Martini Bianco');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · S26 - Martini Bianco');
+  assert.strictEqual(w.screen.stationHow, 'always');
+  w.advance(9000);
+  assert.strictEqual(w.songs.length, 1);
+  w.advance(1000);
+  assert.strictEqual(w.songs.length, 2, 'ten seconds after the answer');
+  w.screen.station = 'untouched';
+  w.songs[1].done('S26 - Martini Bianco');
+  assert.strictEqual(w.screen.station, 'untouched', 'the same song is not drawn again');
+  w.advance(10000);
+  w.songs[2].done('Lovis - Colorful Life');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Lovis - Colorful Life');
+  w.app.key(RIGHT);
+  w.starts();
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Lovis - Colorful Life', 'it stays through a change of video');
+});
+
+t('a new song shows for a moment; not with the menu open nor with names off, where up shows it', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  w.screen.station = null;
+  lastSong(w).done('One - First');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · One - First');
+  assert.strictEqual(w.screen.stationHow, null, 'for a moment');
+  w.advance(10000);
+  w.app.key(OK);
+  w.screen.station = null;
+  lastSong(w).done('Two - Second');
+  assert.strictEqual(w.screen.station, null, 'the menu is open');
+  w.app.key(BACK);
+  w.app.key(UP);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Two - Second');
+  w.settings.set('place', false);
+  w.screen.station = null;
+  w.advance(10000);
+  lastSong(w).done('Three - Third');
+  assert.strictEqual(w.screen.station, null, 'names are off');
+  w.app.key(UP);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · Three - Third');
+});
+
+t('a station that says nothing, or only its own name, shows just its name', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  lastSong(w).done('');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz');
+  w.advance(10000);
+  lastSong(w).done('radio swiss JAZZ');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz');
+  w.advance(10000);
+  lastSong(w).done('A - B');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · A - B');
+  w.advance(10000);
+  lastSong(w).done('');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz', 'a song that ended with nothing after it goes away');
+});
+
+t('one failed ask keeps the song; a second in a row drops it', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  lastSong(w).done('A - B');
+  w.advance(10000);
+  lastSong(w).done(null);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · A - B');
+  w.advance(10000);
+  lastSong(w).done(null);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz');
+  w.advance(10000);
+  assert.strictEqual(w.songs.length, 4, 'and it keeps asking');
+});
+
+t('the asking ends with the music, and an answer that comes late is dropped', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  lastSong(w).done('A - B');
+  w.advance(10000);
+  assert.strictEqual(w.songs.length, 2);
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'off');
+  assert.strictEqual(w.screen.station, null);
+  w.songs[1].done('C - D');
+  assert.strictEqual(w.screen.station, null, 'the music is off');
+  w.advance(60000);
+  assert.strictEqual(w.songs.length, 2, 'nothing more is asked');
+});
+
+t('another station starts without the song of the one before', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  lastSong(w).done('A - B');
+  w.advance(10000);
+  var late = lastSong(w);
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'earlier');
+  choose(w, 'pop');
+  late.done('C - D');
+  assert.ok(String(w.screen.station).indexOf('C - D') === -1, 'the old station no longer speaks');
+  var before = w.songs.length;
+  w.radioEvents.started(POP);
+  assert.strictEqual(w.songs.length, before + 1);
+  assert.strictEqual(lastSong(w).url, 'http://stream.example/pop');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Pop');
+  lastSong(w).done('Lovis - Colorful Life');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Pop · Lovis - Colorful Life');
+});
+
+t('a station that comes back after a cut keeps its song and is asked once, not twice', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  lastSong(w).done('A - B');
+  w.radioEvents.started(JAZZ);
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · A - B');
+  var asks = w.songs.length;
+  w.advance(10000);
+  assert.strictEqual(w.songs.length, asks, 'the earlier round of asking is over');
+  lastSong(w).done('A - B');
+  w.advance(10000);
+  assert.strictEqual(w.songs.length, asks + 1);
+});
+
+t('the pause ends the asking and the song comes back with the music', function () {
+  var w = world();
+  w.settings.set('music', 'jazz');
+  w.settings.set('place', 'always');
+  w.app.start();
+  w.starts();
+  w.radioEvents.started(JAZZ);
+  lastSong(w).done('A - B');
+  w.app.key(PLAYPAUSE);
+  var asks = w.songs.length;
+  w.advance(60000);
+  assert.strictEqual(w.songs.length, asks);
+  w.app.key(PLAYPAUSE);
+  w.radioEvents.started(JAZZ);
+  assert.strictEqual(w.songs.length, asks + 1);
+  lastSong(w).done('C - D');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · C - D');
+});
+
+// ── Stations of the directory ──
+
+var DIRECT = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Jazz One', url: 'http://stream.example/one' };
+
+t('a genre of the menu asks the relay for its stations, and the menu is drawn again when they come', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'genre-jazz');
+  assert.deepStrictEqual(w.genres.map(function (each) { return each.genre; }), ['jazz']);
+  assert.strictEqual(w.genres[0].language, 'es', 'in the language of the menu');
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.id; }), ['loading']);
+  w.genres[0].done([DIRECT]);
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.label; }), ['Jazz One', 'Recargar lista']);
+  w.app.key(OK);
+  assert.deepStrictEqual(w.played, { id: DIRECT.id, name: DIRECT.name, url: DIRECT.url, genre: 'jazz' }, 'it plays with the address the directory gave');
+  assert.strictEqual(w.screen.station, 'Jazz One · Cargando…');
+  assert.deepStrictEqual(w.counted, [DIRECT.id], 'and the directory hears of it');
+  w.radioEvents.started(DIRECT);
+  assert.strictEqual(w.screen.station, 'Jazz One');
+  assert.strictEqual(lastSong(w).url, 'http://stream.example/one');
+});
+
+t('the stations of a genre and of Near me come through the lists the TV keeps, each under its own name', function () {
+  var keys = [];
+  var w = world({ country: 'CL', lists: { get: function (key, ask, done, fresh) {
+    keys.push(fresh ? key + ' anew' : key);
+    if (key === 'genre jazz es') done([DIRECT]);
+    else ask(done);
+  } } });
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'genre-jazz');
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.label; }), ['Jazz One', 'Recargar lista'], 'a kept list shows at once');
+  assert.strictEqual(w.genres.length, 0);
+  w.app.key(BACK);
+  choose(w, 'near');
+  assert.deepStrictEqual(keys, ['genre jazz es', 'near CL']);
+  assert.deepStrictEqual(w.nearby.map(function (each) { return each.country; }), ['CL'], 'one that is not kept is asked for');
+  w.nearby[0].done([DIRECT]);
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.label; }), ['Jazz One', 'Recargar lista']);
+  choose(w, 'reload');
+  assert.strictEqual(keys[2], 'near CL anew');
+  assert.strictEqual(w.nearby[1].fresh, true, 'Reload asks the relay for a list made now');
+  w.nearby[1].done([DIRECT]);
+  w.app.key(BACK);
+  w.app.key(UP);
+  choose(w, 'genre-rock');
+  w.genres[0].done([DIRECT]);
+  choose(w, 'reload');
+  assert.deepStrictEqual(keys.slice(3), ['genre rock es', 'genre rock es anew']);
+  assert.deepStrictEqual([w.genres[1].genre, w.genres[1].language, w.genres[1].fresh], ['rock', 'es', true]);
+});
+
+t('CH+ and CH- play the station after and before in the list the one playing was chosen from, without the menu', function () {
+  var two = { id: 'rb-22222222-2222-3333-4444-555555555555', name: 'Jazz Two', url: 'http://stream.example/two' };
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'genre-jazz');
+  w.genres[0].done([DIRECT, two]);
+  w.app.key(OK);
+  w.radioEvents.started(DIRECT);
+  w.app.key(BACK);
+  assert.strictEqual(w.screen.menu, null, 'the menu is closed');
+  assert.strictEqual(w.app.key(427), true);
+  assert.deepStrictEqual(w.played, { id: two.id, name: two.name, url: two.url, genre: 'jazz' });
+  assert.strictEqual(w.screen.station, 'Jazz Two · Cargando…');
+  assert.strictEqual(w.settings.get('music'), two.id);
+  assert.deepStrictEqual(w.counted, [DIRECT.id, two.id], 'the directory hears of it, as of one chosen in the menu');
+  assert.strictEqual(w.screen.menu, null, 'and no menu opens');
+  w.app.key(427);
+  assert.strictEqual(w.played.id, DIRECT.id, 'after the last, the first');
+  w.app.key(428);
+  assert.strictEqual(w.played.id, two.id);
+  assert.strictEqual(w.log.indexOf('exit'), -1, 'the keys no longer leave the app');
+});
+
+t('with the music off CH+ and CH- do nothing, and do not leave the app', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  assert.strictEqual(w.app.key(427), true);
+  assert.strictEqual(w.app.key(428), true);
+  assert.strictEqual(w.settings.get('music'), 'off');
+  assert.strictEqual(w.log.indexOf('exit'), -1);
+  assert.strictEqual(w.played, undefined);
+});
+
+t('Near me asks the relay for the stations of the country of the TV; a TV that does not say its country has no such row', function () {
+  var w = world({ country: 'CL' });
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'near');
+  assert.deepStrictEqual(w.nearby.map(function (each) { return each.country; }), ['CL']);
+  w.nearby[0].done([DIRECT]);
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.label; }), ['Jazz One', 'Recargar lista']);
+  var nowhere = world();
+  nowhere.app.start();
+  nowhere.starts();
+  nowhere.app.key(OK);
+  choose(nowhere, 'music');
+  assert.strictEqual(nowhere.screen.menu.rows.filter(function (row) { return row.id === 'near'; }).length, 0);
+});
+
+t('Down, with the menu closed, opens the Music page; Up shows the name of the place', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  assert.strictEqual(w.app.key(DOWN), true);
+  assert.strictEqual(w.screen.menu.title, 'Música');
+  assert.strictEqual(w.screen.menu.rows[0].id, 'off');
+  w.app.key(BACK);
+  assert.strictEqual(w.screen.menu.title, 'Highdrift');
+  assert.strictEqual(w.screen.menu.rows.filter(function (row) { return row.focused; })[0].id, 'music');
+  w.app.key(BACK);
+  assert.strictEqual(w.screen.menu, null);
+  w.app.key(UP);
+  assert.strictEqual(w.screen.menu, null, 'Up opens nothing');
+});
+
+t('the genre of the station goes to the screen with its name, while it loads and while it sounds', function () {
+  var w = world();
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'genre-classical');
+  w.genres[0].done([DIRECT]);
+  w.app.key(OK);
+  assert.strictEqual(w.screen.station, 'Jazz One · Cargando…');
+  assert.strictEqual(w.screen.genre, 'Clásica', 'the genre of the list it was chosen from, in the language of the menu');
+  w.radioEvents.started(DIRECT);
+  assert.strictEqual(w.screen.station, 'Jazz One');
+  assert.strictEqual(w.screen.genre, 'Clásica');
+  w.settings.set('music', 'kexp');
+  w.settings.set('place', true);
+  w.app.key(BACK);
+  w.radioEvents.started({ id: 'kexp', name: 'KEXP' });
+  assert.strictEqual(w.screen.genre, null, 'a station of many genres says none');
+});
+
+t('a TV that says its country after the start has Near me from then on', function () {
+  var w = world();
+  w.app.located('BR');
+  w.app.start();
+  w.starts();
+  w.app.located('');
+  w.app.located('CL');
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'near');
+  assert.deepStrictEqual(w.nearby.map(function (each) { return each.country; }), ['CL']);
+});
+
+var DONE = 65376, CANCEL = 65385;
+
+function toSearch(w) {
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'search');
+  choose(w, 'by-name');
+}
+
+t('a station is searched for by name: the letters go to the field and Done asks the relay', function () {
+  var w = world();
+  toSearch(w);
+  assert.strictEqual(w.screen.menu.ask, true);
+  assert.strictEqual(w.app.key(82), false, 'a letter is left to the field');
+  assert.strictEqual(w.app.key(229), false);
+  assert.strictEqual(w.app.key(DOWN), false, 'and so are the arrows: they move over the keyboard');
+  assert.strictEqual(w.screen.menu.ask, true);
+  w.typed = 'r';
+  assert.strictEqual(w.app.key(DONE), false, 'one letter is no search: the field stays');
+  assert.strictEqual(w.screen.menu.ask, true);
+  w.typed = 'jazz one';
+  assert.strictEqual(w.app.key(DONE), true);
+  assert.deepStrictEqual(w.searches.map(function (each) { return [each.words, each.by]; }), [['jazz one', 'name']]);
+  assert.strictEqual(w.screen.menu.ask, false);
+  assert.strictEqual(w.screen.menu.title, 'jazz one');
+  w.searches[0].done([DIRECT]);
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.label; }), ['Jazz One']);
+  w.app.key(OK);
+  assert.deepStrictEqual(w.played, DIRECT);
+  assert.deepStrictEqual(w.counted, [DIRECT.id]);
+});
+
+t('Cancel and Back leave the search, and so does a field that lost the cursor', function () {
+  var w = world();
+  toSearch(w);
+  w.typed = 'jazz';
+  assert.strictEqual(w.app.key(CANCEL), true);
+  assert.strictEqual(w.screen.menu.ask, false);
+  assert.strictEqual(w.screen.menu.title, 'Buscar');
+  w.app.key(OK);
+  assert.strictEqual(w.screen.menu.ask, true);
+  assert.strictEqual(w.app.key(BACK), true);
+  assert.strictEqual(w.screen.menu.title, 'Buscar');
+  w.app.key(OK);
+  w.field.left();
+  assert.strictEqual(w.screen.menu.ask, true, 'the key that ends the typing may come just after');
+  w.advance(600);
+  assert.strictEqual(w.screen.menu.ask, false);
+  assert.strictEqual(w.screen.menu.title, 'Buscar');
+  assert.strictEqual(w.searches.length, 0);
+  w.app.key(OK);
+  w.field.left();
+  w.app.key(DONE);
+  w.advance(600);
+  assert.strictEqual(w.searches.length, 1, 'Done after the cursor left still searches');
+  assert.strictEqual(w.screen.menu.title, 'jazz');
+});
+
+t('a name being typed keeps the menu open a minute from the last letter', function () {
+  var w = world();
+  toSearch(w);
+  w.advance(50000);
+  w.field.typed();
+  w.advance(50000);
+  assert.strictEqual(w.screen.menu.ask, true);
+  w.advance(11000);
+  assert.strictEqual(w.screen.menu, null);
+});
+
+t('the station of the directory chosen before plays at the start, and is counted once', function () {
+  var w = world();
+  w.settings.set('station', DIRECT);
+  w.settings.set('music', DIRECT.id);
+  w.app.start();
+  w.starts();
+  assert.deepStrictEqual(w.played, DIRECT);
+  assert.deepStrictEqual(w.counted, [DIRECT.id]);
+  w.app.key(PLAYPAUSE);
+  w.app.key(PLAYPAUSE);
+  assert.deepStrictEqual(w.counted, [DIRECT.id], 'a pause is not another listener');
+});
+
+t('a station whose address is not known leaves the music off', function () {
+  var w = world();
+  w.settings.set('music', DIRECT.id);
+  w.app.start();
+  w.starts();
+  assert.deepStrictEqual(w.radio.filter(function (each) { return each !== 'stop'; }), []);
+  assert.deepStrictEqual(w.counted, []);
 });

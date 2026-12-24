@@ -11,9 +11,9 @@ t('with the menu closed: OK opens it and the arrows change video', function () {
   assert.strictEqual(keyAction(LEFT, false), 'previous');
 });
 
-t('with the menu closed: up and down show the place name', function () {
+t('with the menu closed: up shows the place name and down opens the music', function () {
   assert.strictEqual(keyAction(UP, false), 'name');
-  assert.strictEqual(keyAction(DOWN, false), 'name');
+  assert.strictEqual(keyAction(DOWN, false), 'music', 'Down goes straight to the Music page');
 });
 
 t('with the menu closed: Back, Exit and any other key leave', function () {
@@ -49,4 +49,24 @@ t('with the menu open: any other key is ignored', function () {
   [LEFT, RIGHT, 403, 65].forEach(function (code) {
     assert.strictEqual(keyAction(code, true), 'ignore', 'key ' + code);
   });
+});
+
+t('while a name is typed: Done and OK end it, Cancel and Back leave it, the rest stays with the keyboard', function () {
+  assert.strictEqual(keyAction(65376, true, true), 'done');
+  assert.strictEqual(keyAction(13, true, true), 'done');
+  assert.strictEqual(keyAction(65385, true, true), 'cancel');
+  assert.strictEqual(keyAction(10009, true, true), 'cancel');
+  assert.strictEqual(keyAction(10182, true, true), 'exit');
+  [65, 229, 8, 32, 46, 37, 38, 39, 40, 447, 10252, 415, 19].forEach(function (code) {
+    assert.strictEqual(keyAction(code, true, true), null, 'key ' + code);
+  });
+});
+
+t('CH+ and CH- change the station, with the menu closed or open; while a name is typed they stay with the keyboard', function () {
+  assert.strictEqual(keyAction(427, false), 'stationNext');
+  assert.strictEqual(keyAction(428, false), 'stationPrevious');
+  assert.strictEqual(keyAction(427, true), 'stationNext');
+  assert.strictEqual(keyAction(428, true), 'stationPrevious');
+  assert.strictEqual(keyAction(427, true, true), null);
+  assert.strictEqual(keyAction(428, true, true), null);
 });

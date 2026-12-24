@@ -8,9 +8,11 @@
 var http = require('http');
 var https = require('https');
 var catalog = require('./catalog');
+var song = require('./song');
+var directory = require('./stations');
 
 var NAME = 'highdrift';
-var VERSION = '1.0.0';
+var VERSION = '1.1.10';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
@@ -28,6 +30,7 @@ var MOVIES_KEPT = 4;
 var CATALOG_PATH = '/Aerials/resources-16.tar';
 var CATALOG_KEPT_MS = 12 * 3600 * 1000;
 var MAX_CATALOG_BYTES = 16 * 1024 * 1024;
+var SONGS_AT_ONCE = 2;
 
 // https://www.apple.com/certificateauthority/ - Apple Root CA, G2 and G3
 var APPLE_ROOTS = [
@@ -188,6 +191,9 @@ function createRelay(options) {
   var now = choose(options.now, function () { return Date.now(); });
   var kept = null;
   var catalogWaiting = null;
+  var readSong = choose(options.readSong, song.readSong);
+  var songs = 0;
+  var stations = choose(options.stations, null) || directory.createStations({ agent: 'Highdrift/' + VERSION });
 
   function ask(path, method, range, onAnswer, onError) {
     var headers = { 'accept-encoding': 'identity' };
@@ -437,6 +443,60 @@ function createRelay(options) {
     return found ? found[1] : 'en';
   }
 
+  // What the station at ?url= says it is playing. The relay opens that address itself, so a
+  // web page, which names itself in Origin, is turned away: only the app may ask.
+  function serveSong(req, res) {
+    var found = /[?&]url=([^&]+)/.exec(req.url);
+    var address = null;
+    if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+    try { address = decodeURIComponent(found[1]); } catch (e) {}
+    if (!address || !/^https?:\/\/[^\/]/i.test(address)) return refuse(res, 400);
+    if (songs >= SONGS_AT_ONCE) return refuse(res, 503);
+    songs++;
+    readSong(address, function (title) {
+      songs--;
+      if (title === null) { refuse(res, 502); return; }
+      res.writeHead(200, {
+        'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store'
+      });
+      res.end(JSON.stringify({ title: title }));
+    });
+  }
+
+  // The stations of a genre, and the word that the viewer chose one. Only for the app.
+  function serveStations(req, res) {
+    // ?tag= for the stations of a genre, with &lang= for the language of the menu; ?name= for those found by
+    // name and ?tagged= for those found by a tag; ?country= for those of a country.
+    var found = /[?&](tagged|tag|name|country)=([^&]+)/.exec(req.url);
+    var searched = found && (found[1] === 'name' || found[1] === 'tagged');
+    // &fresh=1: the list is made anew, though one is kept.
+    var fresh = /[?&]fresh=1(?:&|$)/.test(req.url);
+    var language = /[?&]lang=([A-Za-z]{2}(?:-[A-Za-z]{2})?)(?:&|$)/.exec(req.url);
+    var wanted = null;
+    if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+    try { wanted = decodeURIComponent(found[2]); } catch (e) {}
+    if (!wanted) return refuse(res, 400);
+    function hand(list) {
+      if (!list) { refuse(res, 502); return; }
+      res.writeHead(200, {
+        'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store'
+      });
+      res.end(JSON.stringify({ stations: list }));
+    }
+    if (found[1] === 'tag') stations.list(wanted, hand, language ? language[1] : null, fresh);
+    else if (searched) stations.search(wanted, hand, found[1] === 'tagged' ? 'tag' : 'name');
+    else stations.near(wanted, hand, fresh);
+  }
+
+  function countStation(req, res) {
+    var found = /[?&]id=([^&]+)/.exec(req.url);
+    if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+    if (!found) return refuse(res, 400);
+    stations.click(found[1]);
+    res.writeHead(204, { 'access-control-allow-origin': '*' });
+    res.end();
+  }
+
   function handle(req, res) {
     if (req.method === 'POST' && req.url === '/stop') {
       // A browser names the page a POST comes from. The app is no web page.
@@ -452,6 +512,9 @@ function createRelay(options) {
       return res.end(JSON.stringify({ name: NAME, version: VERSION }));
     }
     if (req.method === 'GET' && req.url.split('?')[0] === '/catalog') return serveCatalog(res, languageOf(req.url));
+    if (req.method === 'GET' && req.url.split('?')[0] === '/song') return serveSong(req, res);
+    if (req.method === 'GET' && req.url.split('?')[0] === '/stations') return serveStations(req, res);
+    if (req.method === 'GET' && req.url.split('?')[0] === '/stations/click') return countStation(req, res);
     if (PICTURE_PATH.test(req.url)) {
       return passThrough(req, res, { 'cache-control': 'public, max-age=' + PICTURE_KEPT_S, 'access-control-allow-origin': '*' });
     }

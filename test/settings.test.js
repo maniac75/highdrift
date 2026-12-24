@@ -144,3 +144,101 @@ t('a language chosen in an older version is kept, and one of the new ones can be
   settings.set('language', 'tlh');
   assert.strictEqual(settings.get('language'), 'en', 'not a language of the app: the TV one');
 });
+
+// ── Stations of the directory ──
+
+var RB = 'rb-11111111-2222-3333-4444-555555555555';
+
+t('music also remembers a station of the directory, by its id', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  settings.set('music', RB);
+  assert.strictEqual(createSettings(storage, 'en').get('music'), RB);
+  settings.set('music', 'rb-nonsense');
+  assert.strictEqual(settings.get('music'), 'off');
+});
+
+t('the station chosen from the directory is kept whole, and nothing else passes for one', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  assert.strictEqual(settings.get('station'), null);
+  settings.set('station', { id: RB, name: 'Jazz One', url: 'http://stream.example/1', votes: 9 });
+  assert.deepStrictEqual(createSettings(storage, 'en').get('station'), { id: RB, name: 'Jazz One', url: 'http://stream.example/1' });
+  var got = settings.get('station');
+  got.name = 'changed';
+  assert.strictEqual(settings.get('station').name, 'Jazz One', 'a copy is handed out');
+  [{ id: RB, name: 'No address' }, { id: RB, name: '', url: 'http://stream.example/1' },
+    { id: 'jazz', name: 'Not of the directory', url: 'http://stream.example/1' },
+    { id: RB, name: 'A file', url: 'file:///etc/passwd' }, 'jazz', 7, [1]].forEach(function (bad) {
+    settings.set('station', bad);
+    assert.strictEqual(settings.get('station'), null, JSON.stringify(bad));
+  });
+});
+
+t('a station keeps the genre it was listed under, when it is a plain one', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  var one = { id: RB, name: 'Jazz One', url: 'http://stream.example/1', genre: 'classic rock' };
+  settings.set('station', one);
+  settings.set('favourites', [one]);
+  assert.deepStrictEqual(createSettings(storage, 'en').get('station'), one);
+  assert.deepStrictEqual(createSettings(storage, 'en').get('favourites'), [one]);
+  ['<b>', '', 7, new Array(40).join('a')].forEach(function (genre) {
+    settings.set('station', { id: RB, name: 'Jazz One', url: 'http://stream.example/1', genre: genre });
+    assert.deepStrictEqual(settings.get('station'), { id: RB, name: 'Jazz One', url: 'http://stream.example/1' }, String(genre));
+  });
+});
+
+t('favourites are stations kept in the order they were added, fifty at most', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  assert.deepStrictEqual(settings.get('favourites'), []);
+  settings.set('favourites', [
+    { id: RB, name: 'Jazz One', url: 'http://stream.example/1' },
+    { id: 'jazz', name: 'Radio Swiss Jazz', url: 'http://stream.srg-ssr.ch/srgssr/rsj/aac/96' },
+    { id: RB, name: 'Twice', url: 'http://stream.example/2' },
+    { name: 'No id', url: 'http://stream.example/3' }, null, 'jazz'
+  ]);
+  var kept = createSettings(storage, 'en').get('favourites');
+  assert.deepStrictEqual(kept, [
+    { id: RB, name: 'Jazz One', url: 'http://stream.example/1' },
+    { id: 'jazz', name: 'Radio Swiss Jazz', url: 'http://stream.srg-ssr.ch/srgssr/rsj/aac/96' }
+  ]);
+  var many = [];
+  for (var n = 10; n < 80; n++) many.push({ id: 'rb-000000' + n + '-2222-3333-4444-555555555555', name: 'S' + n, url: 'http://stream.example/' + n });
+  settings.set('favourites', many);
+  assert.strictEqual(settings.get('favourites').length, 50);
+  assert.deepStrictEqual(createSettings(memoryStorage({ 'highdrift.settings': '{"favourites":"jazz"}' }), 'en').get('favourites'), []);
+});
+
+t('the searches made are kept: their words and where they looked, ten at most, each once', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  assert.deepStrictEqual(settings.get('searches'), []);
+  settings.set('searches', [{ words: 'rock', by: 'tag', more: 1 }, { words: 'Radio Uno', by: 'name' }, { words: 'x', by: 'name' },
+    { words: 'jazz', by: 'both' }, 'pop', null, { words: 'ROCK', by: 'tag' }, { words: 7, by: 'name' },
+    { words: new Array(50).join('a'), by: 'name' }, { words: 'rock', by: 'name' }]);
+  var kept = [{ words: 'rock', by: 'tag' }, { words: 'Radio Uno', by: 'name' }, { words: 'rock', by: 'name' }];
+  assert.deepStrictEqual(settings.get('searches'), kept);
+  assert.deepStrictEqual(createSettings(storage, 'en').get('searches'), kept);
+  var many = [];
+  for (var n = 10; n < 30; n++) many.push({ words: 'radio ' + n, by: 'name' });
+  settings.set('searches', many);
+  assert.strictEqual(settings.get('searches').length, 10);
+  assert.strictEqual(settings.get('searches')[0].words, 'radio 10');
+  settings.set('searches', 'none');
+  assert.deepStrictEqual(settings.get('searches'), []);
+});
+
+t('the list the station playing was chosen from is kept: stations as the favourites are', function () {
+  var storage = memoryStorage();
+  var settings = createSettings(storage, 'en');
+  var one = { id: RB, name: 'Jazz One', url: 'http://stream.example/1', genre: 'jazz' };
+  assert.deepStrictEqual(settings.get('around'), []);
+  settings.set('around', [one, { id: 'jazz', name: 'Radio Swiss Jazz', url: 'http://stream.example/j', more: 1 }, { id: 'x' }, null, one]);
+  var kept = [one, { id: 'jazz', name: 'Radio Swiss Jazz', url: 'http://stream.example/j' }];
+  assert.deepStrictEqual(settings.get('around'), kept);
+  assert.deepStrictEqual(createSettings(storage, 'en').get('around'), kept);
+  settings.set('around', 'none');
+  assert.deepStrictEqual(settings.get('around'), []);
+});

@@ -2,13 +2,15 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '1.0.0';
-  var SERVICE_VERSION = '1.0.0';
+  var APP_VERSION = '1.1.10';
+  var SERVICE_VERSION = '1.1.10';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
+  var LEFT_MS = 500;
   var FAILURES_BEFORE_OFFLINE = 3;
   var PREPARE_AFTER_MS = 600;
   var LENGTH_SETTLE_MS = 3000;
+  var SONG_MS = 10000;  // between two asks for the song on the radio
   var MINUTE = 60000;
 
   function createApp(parts) {
@@ -19,6 +21,8 @@
     var playlist = null;
     var menu = null;
     var catalog = null;    // the one in use; its texts change with the language
+    var country = parts.country || '';   // two letters, or '' while the TV has not said it
+    var menuInfo = null;
     var textsToken = 0;
     var serviceUp = false;
     var failures = 0;
@@ -29,6 +33,7 @@
     var cancelRetry = null;
     var cancelPrepare = null;
     var cancelClock = null;
+    var cancelLeft = null;   // the wait after the cursor left the field a name is typed in
     var cancelSleep = null;
     var sleepDeadline = null;
     var cancelLength = null;
@@ -43,9 +48,18 @@
     var cancelQuality = null;
     var station = 'off';
     var sounding = null;   // the name of the station that is heard
+    var song = '';         // what that station says it is playing; '' when it says nothing
+    var songRound = 0;     // one round of asking for each time a station begins to sound
+    var songMisses = 0;
+    var cancelSong = null;
 
     var player = parts.makePlayer({ started: started, time: time, ended: ended, failed: failed });
-    var radio = parts.makeRadio({ started: function (playing) { sounding = playing.name; showStation(); } });
+    var radio = parts.makeRadio({ started: function (playing) {
+      if (playing.name !== sounding) song = '';
+      sounding = playing.name;
+      showStation();
+      followSong(playing);
+    } });
 
     function say(key) { return parts.text(settings.get('language'), key); }
 
@@ -197,9 +211,42 @@
       screen.paused(false);
     }
 
-    // Goes wherever the place name goes.
+    // Goes wherever the place name goes, with the song after it when the station says one.
     function showStation() {
-      if (sounding) screen.station(sounding, alwaysNamed() ? 'always' : undefined);
+      if (!sounding) return;
+      var named = song && song.toLowerCase() !== sounding.toLowerCase();
+      screen.station(named ? sounding + ' · ' + song : sounding, alwaysNamed() ? 'always' : undefined, genreText());
+    }
+
+    // The genre of the station chosen, in the language of the menu: '' when it says none.
+    function genreText() {
+      var chosen = parts.chosenStation(settings);
+      return chosen && chosen.genre && parts.genreName ? parts.genreName(chosen.genre, say) : '';
+    }
+
+    // Asks the station heard what it is playing, again and again while it sounds. A song that
+    // changes shows as a new text of the video does. One failed ask keeps the song, two drop it.
+    function followSong(playing) {
+      var round = ++songRound;
+      cancelSong = cancel(cancelSong);
+      songMisses = 0;
+      (function ask() {
+        relay.song(playing.url, function (title) {
+          if (round !== songRound) return;
+          cancelSong = tv.wait(SONG_MS, ask);
+          songMisses = title === null ? songMisses + 1 : 0;
+          if (title === null) title = songMisses < 2 ? song : '';
+          if (title === song) return;
+          song = title;
+          if (alwaysNamed() || settings.get('place') && !menu.isOpen()) showStation();
+        });
+      })();
+    }
+
+    function forgetSong() {
+      songRound++;
+      cancelSong = cancel(cancelSong);
+      song = '';
     }
 
     // A video already on its way out may still reach its end: that is not another change.
@@ -252,16 +299,23 @@
 
     // Plays what the settings say. The videos never wait for it.
     function playMusic() {
-      var chosenStation = settings.get('music');
+      var wanted = parts.chosenStation(settings);
       silenced = false;
-      if (chosenStation === 'off') stopMusic();
-      else radio.play(chosenStation);
-      station = chosenStation;
+      if (!wanted) stopMusic();
+      else radio.play(wanted);
+      station = wanted ? wanted.id : 'off';
+    }
+
+    // Plays it as a station newly chosen: the directory it came from, if any, hears of it.
+    function tuneIn() {
+      playMusic();
+      if (station !== 'off') relay.chose(station);
     }
 
     function stopMusic() {
       station = 'off';
       sounding = null;
+      forgetSong();
       radio.stop();
       screen.station(null);
     }
@@ -270,24 +324,52 @@
       var before = station;
       playMusic();
       if (station !== 'off' && station !== before) {
+        relay.chose(station);
         sounding = null;
-        screen.station(parts.stationById(station).name + ' · ' + say('loading'), 'loading');
+        forgetSong();
+        screen.station(parts.chosenStation(settings).name + ' · ' + say('loading'), 'loading', genreText());
       }
+    }
+
+    // CH+ and CH-: the station after or before the one playing, in the list it was chosen from.
+    function zap(step) {
+      var beside = parts.stationBeside ? parts.stationBeside(settings, step) : null;
+      if (!beside) return;
+      if (/^rb-/.test(beside.id)) settings.set('station', beside);
+      settings.set('music', beside.id);
+      changeMusic();
+      if (menu.isOpen()) menu.touch();
     }
 
     // ── Catalogue ──
 
+    // A list the TV kept shows at once; without that part of the app each one is asked for.
+    // fresh: the viewer asked for the list to be made anew.
+    function kept(key, ask, done, fresh) {
+      if (parts.lists) parts.lists.get(key, ask, done, fresh);
+      else ask(done);
+    }
+
+    function near(done, fresh) { kept('near ' + country, function (got) { relay.near(country, got, fresh); }, done, fresh); }
+
     function begin(first) {
       catalog = first;
       playlist = parts.createPlaylist(catalog, settings, parts.random);
-      menu = parts.createMenu(settings, catalog, {
+      menuInfo = {
         appVersion: parts.appVersion,
         platform: parts.platform || '',
         serviceVersion: function () { return serviceUp ? parts.serviceVersion : null; },
         qualityInUse: function () { return qualityOnScreen === null ? qualityFor(playlist.current()) : qualityOnScreen; },
         address: relay.urlFor,
+        stations: function (genre, done, fresh) {
+          var language = settings.get('language');
+          kept('genre ' + genre + ' ' + language, function (got) { relay.stations(genre, got, language, fresh); }, done, fresh);
+        },
+        search: relay.search,
+        near: country ? near : null,
         wait: tv.wait
-      }, chosen);
+      };
+      menu = parts.createMenu(settings, catalog, menuInfo, chosen);
       show(playlist.current());
     }
 
@@ -325,6 +407,21 @@
 
     function drawMenu() { screen.menu(menu && menu.isOpen() ? menu.view() : null); }
 
+    // The field a name is typed in tells of each letter, and of the cursor leaving it by itself.
+    // The key that ends the typing may come just after that: only then is the search left.
+    screen.typing({
+      typed: function () { if (menu) menu.touch(); },
+      left: function () {
+        cancelLeft = cancel(cancelLeft);
+        cancelLeft = tv.wait(LEFT_MS, function () {
+          cancelLeft = null;
+          if (!menu || !menu.typing()) return;
+          menu.answer(null);
+          drawMenu();
+        });
+      }
+    });
+
     function chosen(what) {
       if (what === 'next') show(playlist.next());
       else if (what === 'filter') { playlist.refilter(); prepareSoon(); }
@@ -347,15 +444,24 @@
 
     function key(code) {
       if (exiting) return true;
-      var action = parts.keyAction(code, !!(menu && menu.isOpen()));
-      if (action === null) return false;
+      var typing = !!(menu && menu.typing());
+      var action = parts.keyAction(code, !!(menu && menu.isOpen()), typing);
+      if (typing && action === 'done' && !/\S\s*\S/.test(screen.asked())) action = null;
+      if (action === null) {
+        // A key of the TV's keyboard: somebody is typing.
+        if (typing) menu.touch();
+        return false;
+      }
       if (!playlist) {
         if (action === 'exit') leave();
         return true;
       }
-      if (action === 'menu') {
-        menu.open();
+      if (action === 'menu' || action === 'music') {
+        if (action === 'menu') menu.open();
+        else menu.openMusic();
         if (!alwaysNamed()) screen.place(null);
+      } else if (action === 'stationNext' || action === 'stationPrevious') {
+        zap(action === 'stationNext' ? 1 : -1);
       } else if (action === 'name') {
         showName();
       } else if (action === 'pause' || action === 'playpause' && pausedAt === null) {
@@ -371,6 +477,9 @@
       } else if (action === 'exit') {
         leave();
         return true;
+      } else if (action === 'done' || action === 'cancel') {
+        cancelLeft = cancel(cancelLeft);
+        menu.answer(action === 'done' ? screen.asked() : null);
       } else if (action !== 'ignore') {
         menu.press(action);
       }
@@ -421,11 +530,17 @@
     }
 
     return {
+      // The TV may say its country late. A country that came is not taken back.
+      located: function (code) {
+        if (!code) return;
+        country = code;
+        if (menuInfo) menuInfo.near = near;
+      },
       start: function () {
         speak();
         drawClock();
         armSleep();
-        if (settings.get('music') !== 'off') playMusic();
+        if (settings.get('music') !== 'off') tuneIn();
         var cached = parts.catalogStore.cached();
         if (cached) {
           begin(cached);
@@ -519,17 +634,25 @@
       HD.platformVersion(String(quietly(function () { return navigator.userAgent; }) || ''));
     var samsung = HD.samsungTv(webapis, document, document.getElementById('players'), screen.shade, wait, HD.looksFirst(platform));
     var language = quietly(function () { return navigator.language; }) || '';
+    // Where the TV is, for the stations near it: the country its services are set to.
+    var country = HD.countryOf(quietly(function () {
+      return webapis.productinfo.getSystemConfig(webapis.productinfo.ProductInfoConfigKey.CONFIG_KEY_SERVICE_COUNTRY);
+    }));
 
     var app = createApp({
       appVersion: APP_VERSION,
       platform: platform,
+      country: country,
       serviceVersion: SERVICE_VERSION,
       settings: HD.createSettings(storage, language),
       catalogStore: catalogStore,
       relay: relay,
+      lists: HD.createLists(storage, function () { return Date.now(); }),
       makePlayer: function (events) { return HD.createPlayer(samsung, events); },
       makeRadio: function (events) { return HD.createRadio(function () { return new Audio(); }, wait, events); },
-      stationById: HD.stationById,
+      chosenStation: HD.chosenStation,
+      stationBeside: HD.stationBeside,
+      genreName: HD.genreName,
       screen: screen,
       tv: {
         screenSaver: function (on) {
@@ -571,6 +694,14 @@
       else app.visible();
     });
     app.start();
+    // A TV that did not give that country may still have one in its regional setting.
+    if (!country) {
+      quietly(function () {
+        tizen.systeminfo.getPropertyValue('LOCALE', function (locale) {
+          app.located(HD.countryOf('', locale && locale.country));
+        }, function () {});
+      });
+    }
   }
 
   root.APP_VERSION = APP_VERSION;

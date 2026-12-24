@@ -7,13 +7,17 @@ function fakeDocument() {
   var byId = {};
   function element(tag) {
     return {
-      tagName: tag, className: '', textContent: '', style: {}, children: [],
+      tagName: tag, className: '', textContent: '', style: {}, children: [], listeners: {}, value: '', focuses: 0, blurs: 0,
+      focus: function () { this.focuses++; },
+      blur: function () { this.blurs++; if (this.listeners.blur) this.listeners.blur(); },
+      addEventListener: function (type, fn) { this.listeners[type] = fn; },
+      setAttribute: function (name, value) { this[name] = value; },
       appendChild: function (child) { this.children.push(child); return child; },
       removeChild: function (child) { this.children.splice(this.children.indexOf(child), 1); },
       get firstChild() { return this.children[0] || null; }
     };
   }
-  ['splash', 'place', 'placeName', 'clock', 'menu', 'offline', 'shade', 'station', 'paused'].forEach(function (id) { byId[id] = element('div'); });
+  ['splash', 'place', 'placeName', 'clock', 'menu', 'offline', 'shade', 'station', 'genre', 'paused'].forEach(function (id) { byId[id] = element('div'); });
   var made = [];
   return {
     byId: byId,
@@ -157,6 +161,31 @@ t('wallTime takes the offset from the TV\'s own time text, since Tizen 5.0 gets 
   assert.strictEqual(screen.wallTime(at, 'no offset here'), null);
 });
 
+t('the genre of the station has a line of its own over it, and shows and goes with it', function () {
+  var doc = fakeDocument();
+  var wait = waits();
+  var view = screen.createScreen(doc, wait);
+  view.station('Radio Uno · A Song', 'always', 'Jazz');
+  assert.strictEqual(doc.byId.genre.textContent, 'Jazz');
+  assert.strictEqual(doc.byId.genre.className, 'shown');
+  assert.strictEqual(doc.byId.station.textContent, 'Radio Uno · A Song');
+  assert.deepStrictEqual(wait.run(), [], 'both stay');
+  view.station('Radio Dos', undefined, 'Rock');
+  assert.strictEqual(doc.byId.genre.textContent, 'Rock');
+  assert.deepStrictEqual(wait.run(), [5000, 5000]);
+  assert.strictEqual(doc.byId.genre.className, '');
+  assert.strictEqual(doc.byId.station.className, '');
+  view.station('Radio Tres · Loading…', 'loading', 'Pop');
+  assert.deepStrictEqual(wait.run(), [30000, 30000]);
+  view.station('Radio Cuatro', 'always', '');
+  assert.strictEqual(doc.byId.genre.textContent, '', 'a station with no genre has no empty line over it');
+  assert.strictEqual(doc.byId.station.textContent, 'Radio Cuatro');
+  view.station('Radio Uno', 'always', 'Jazz');
+  view.station(null);
+  assert.strictEqual(doc.byId.genre.className, 'gone');
+  assert.strictEqual(doc.byId.station.className, 'gone');
+});
+
 t('the station shows for 5 s, or for 30 s while it loads', function () {
   var doc = fakeDocument();
   var wait = waits();
@@ -276,4 +305,38 @@ t('the page takes the language chosen, and reads from right to left when it does
   assert.strictEqual(doc.byId.place.dir, 'ltr');
   view.menu({ title: 'x', rows: [], rtl: false });
   assert.strictEqual(doc.byId.menu.dir, 'ltr');
+});
+
+t('a page that asks for a name gets a field with the cursor in it, left alone while it is drawn again', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  var heard = [];
+  view.typing({ typed: function () { heard.push('typed'); }, left: function () { heard.push('left'); } });
+  assert.strictEqual(view.asked(), '');
+  view.menu({ title: 'Buscar', rows: [], ask: true });
+  var panel = doc.byId.menu;
+  assert.strictEqual(panel.children.length, 2);
+  var field = panel.children[1];
+  assert.strictEqual(field.tagName, 'input');
+  assert.strictEqual(field.className, 'field');
+  assert.strictEqual(field.type, 'text');
+  assert.strictEqual(field.maxLength, 40);
+  assert.strictEqual(field.focuses, 1, 'the cursor brings the keyboard of the TV');
+  view.menu({ title: 'Buscar', rows: [], ask: true });
+  assert.strictEqual(panel.children[1], field);
+  assert.strictEqual(field.focuses, 1, 'drawing it again would take the keyboard away');
+  field.value = 'rock fm';
+  field.listeners.input();
+  assert.strictEqual(view.asked(), 'rock fm');
+  field.listeners.blur();
+  assert.deepStrictEqual(heard, ['typed', 'left']);
+  view.menu({ title: 'rock fm', rows: [{ id: 'loading', label: 'Cargando…', focused: true }], ask: false });
+  assert.strictEqual(field.blurs, 1, 'the keyboard goes with the field');
+  assert.deepStrictEqual(heard, ['typed', 'left'], 'taking the field away is not the viewer leaving it');
+  assert.strictEqual(panel.children.indexOf(field), -1);
+  view.menu({ title: 'Buscar', rows: [], ask: true });
+  assert.strictEqual(field.value, '', 'a new search starts empty');
+  assert.strictEqual(field.focuses, 2);
+  view.menu(null);
+  assert.strictEqual(field.blurs, 2);
 });

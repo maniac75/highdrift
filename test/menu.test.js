@@ -22,11 +22,18 @@ var CATALOG = {
 };
 
 // A menu with a fake clock and a record of what it asked the app to do.
-function setup(language) {
+function setup(language, country) {
   var settings = createSettings(memoryStorage(), language || 'es');
   var emitted = [];
   var timers = [];
+  var asked = [];
+  var searched = [];
+  var nearby = [];
+  var nearbyFresh = [];
   var info = {
+    stations: function (tag, done, fresh) { asked.push({ tag: tag, done: done, fresh: fresh }); },
+    search: function (words, done, by) { searched.push({ words: words, done: done, by: by }); },
+    near: country ? function (done, fresh) { nearby.push(done); nearbyFresh.push(fresh); } : null,
     appVersion: '0.2.0',
     serviceVersion: function () { return '0.1.0'; },
     qualityInUse: function () { return 'uhd'; },
@@ -39,7 +46,7 @@ function setup(language) {
   };
   var menu = createMenu(settings, CATALOG, info, function (what) { emitted.push(what); });
   return {
-    settings: settings, menu: menu, emitted: emitted, info: info,
+    settings: settings, menu: menu, emitted: emitted, info: info, asked: asked, searched: searched, nearby: nearby, nearbyFresh: nearbyFresh,
     // Runs the timers still waiting, as if their time had passed.
     elapse: function () {
       var due = timers.filter(function (timer) { return !timer.cancelled; });
@@ -298,7 +305,7 @@ t('the length of each video goes from whole to 10 minutes and back', function ()
   assert.deepStrictEqual(s.emitted, ['length', 'length', 'length', 'length', 'length', 'length']);
 });
 
-t('Music opens a page with Off and the ten stations', function () {
+t('Music opens a page with Off, the genres and, last, the stations of version 1.0', function () {
   var s = setup();
   s.menu.open();
   s.goTo('music');
@@ -307,16 +314,31 @@ t('Music opens a page with Off and the ten stations', function () {
   s.menu.press('choose');
   var view = s.menu.view();
   assert.strictEqual(view.title, 'Música');
-  assert.deepStrictEqual(view.rows.map(function (row) { return row.label; }), ['Apagada'].concat(
-    STATIONS.map(function (station) { return station.name; })));
-  assert.deepStrictEqual(view.rows.filter(function (row) { return row.value; }).map(function (row) { return row.id; }), ['off']);
+  assert.strictEqual(view.total, 21);
+  assert.deepStrictEqual(view.rows.map(function (row) { return row.label; }).slice(0, 13), ['Apagada', 'Buscar', 'Ambient', 'Chillout',
+    'Lounge', 'Meditación', 'Jazz', 'Blues', 'Soul', 'Clásica', 'Pop', 'Rock', 'Classic Rock']);
+  s.goTo('genre-christmas');
+  assert.strictEqual(s.focused().label, 'Navidad');
+  s.goTo('earlier');
+  assert.strictEqual(s.ids().pop(), 'earlier', 'they are not recommended: they are those the first version had');
+  assert.strictEqual(s.focused().label, 'De la versión 1.0');
+  s.goTo('off');
+  assert.deepStrictEqual(view.rows.map(function (row) { return row.value; }).slice(0, 3), [true, '›', '›']);
+  assert.strictEqual(s.focused().id, 'off');
+  s.settings.set('language', 'ar');
+  assert.strictEqual(s.menu.view().rows[1].value, '‹');
 });
 
-t('choosing a station saves it, tells the app and returns to the main page', function () {
+t('The page of version 1.0 lists its ten stations; choosing one saves it, tells the app and returns to the main page', function () {
   var s = setup();
   s.menu.open();
   s.goTo('music');
   s.menu.press('choose');
+  s.goTo('earlier');
+  s.menu.press('choose');
+  var view = s.menu.view();
+  assert.strictEqual(view.title, 'De la versión 1.0');
+  assert.deepStrictEqual(view.rows.map(function (row) { return row.label; }), STATIONS.map(function (station) { return station.name; }));
   s.goTo('jazz');
   s.menu.press('choose');
   assert.strictEqual(s.settings.get('music'), 'jazz');
@@ -325,11 +347,160 @@ t('choosing a station saves it, tells the app and returns to the main page', fun
   assert.strictEqual(s.focused().id, 'music');
   assert.strictEqual(s.focused().value, 'Radio Swiss Jazz');
   s.menu.press('choose');
-  assert.strictEqual(s.focused().id, 'jazz', 'the page opens on the chosen station');
+  assert.strictEqual(s.focused().id, 'favourite', 'the page opens on the station that plays');
+  s.goTo('earlier');
+  s.menu.press('choose');
+  assert.strictEqual(s.focused().id, 'asp', 'and its list at its first station');
+  s.goTo('jazz');
   assert.strictEqual(s.focused().value, true);
+  s.menu.press('close');
+  assert.strictEqual(s.focused().id, 'earlier', 'Back returns to the page of music');
   s.goTo('off');
   s.menu.press('choose');
   assert.strictEqual(s.settings.get('music'), 'off');
+  assert.strictEqual(s.focused().id, 'music');
+});
+
+t('the station that plays can be made a favourite, and the favourites have their own list', function () {
+  var s = setup();
+  s.settings.set('music', 'jazz');
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.ids().slice(0, 4), ['off', 'favourite', 'search', 'genre-ambient']);
+  assert.strictEqual(s.focused().label, 'Favorita · Radio Swiss Jazz');
+  assert.strictEqual(s.focused().value, false);
+  s.menu.press('choose');
+  assert.strictEqual(s.focused().value, true);
+  assert.deepStrictEqual(s.settings.get('favourites'), [{ id: 'jazz', name: 'Radio Swiss Jazz', url: STATIONS[5].url, genre: 'jazz' }]);
+  assert.deepStrictEqual(s.ids().slice(0, 5), ['off', 'favourite', 'favourites', 'search', 'genre-ambient']);
+  assert.deepStrictEqual(s.emitted, [], 'the music goes on as it was');
+  s.goTo('favourites');
+  assert.strictEqual(s.focused().label, 'Favoritas');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.view().title, 'Favoritas');
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.id, row.label, row.value]; }), [['jazz', 'Radio Swiss Jazz', true]]);
+  s.menu.press('close');
+  s.goTo('favourite');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('favourites'), []);
+  assert.deepStrictEqual(s.ids().slice(0, 4), ['off', 'favourite', 'search', 'genre-ambient']);
+});
+
+var ONE = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Jazz One', url: 'http://stream.example/1' };
+var TWO = { id: 'rb-22222222-2222-3333-4444-555555555555', name: 'Jazz Two', url: 'http://stream.example/2' };
+
+function openGenre(s, id) {
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('genre-' + id);
+  s.menu.press('choose');
+}
+
+t('a genre asks for its stations, says it is loading and lists them when they come', function () {
+  var s = setup();
+  openGenre(s, 'jazz');
+  assert.deepStrictEqual(s.asked.map(function (each) { return each.tag; }), ['jazz']);
+  assert.strictEqual(s.menu.view().title, 'Jazz');
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.id, row.label, row.value]; }), [['loading', 'Cargando…', null]]);
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.emitted, [], 'there is nothing to choose yet');
+  s.asked[0].done([ONE, TWO]);
+  assert.deepStrictEqual(s.emitted, ['redraw']);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.id, row.label, row.value]; }),
+    [[ONE.id, 'Jazz One', false], [TWO.id, 'Jazz Two', false], ['reload', 'Recargar lista', null]]);
+  s.menu.press('down');
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), TWO.id);
+  assert.deepStrictEqual(s.settings.get('station'), { id: TWO.id, name: TWO.name, url: TWO.url, genre: 'jazz' }, 'with the genre it was listed under');
+  assert.deepStrictEqual(s.emitted, ['redraw', 'music']);
+  assert.strictEqual(s.focused().id, 'music');
+  assert.strictEqual(s.focused().value, 'Jazz Two');
+  s.menu.press('choose');
+  assert.strictEqual(s.focused().label, 'Favorita · Jazz Two');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('favourites'), [{ id: TWO.id, name: TWO.name, url: TWO.url, genre: 'jazz' }]);
+  s.goTo('genre-jazz');
+  s.menu.press('choose');
+  assert.strictEqual(s.asked.length, 2, 'each visit asks: the relay keeps the list');
+  s.asked[1].done([ONE, TWO]);
+  assert.strictEqual(s.focused().id, ONE.id, 'the list opens at its first station, wherever the one playing is');
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), [false, true, null], 'which is marked');
+});
+
+t('a genre with no answer says so, and Back returns to the genres', function () {
+  var s = setup();
+  openGenre(s, 'classical');
+  assert.strictEqual(s.menu.view().title, 'Clásica');
+  s.asked[0].done(null);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.id, row.label]; }), [['none', 'No hay radios disponibles'], ['reload', 'Recargar lista']]);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), 'off');
+  s.menu.press('close');
+  assert.strictEqual(s.menu.view().title, 'Música');
+  assert.strictEqual(s.focused().id, 'genre-classical');
+  s.menu.press('close');
+  assert.strictEqual(s.focused().id, 'music');
+  openGenre(s, 'rock');
+  s.asked[1].done([]);
+  assert.deepStrictEqual(s.ids(), ['none', 'reload']);
+});
+
+t('stations that come after their page was left are not shown', function () {
+  var s = setup();
+  openGenre(s, 'jazz');
+  s.menu.press('close');
+  s.goTo('genre-rock');
+  s.menu.press('choose');
+  s.asked[0].done([ONE]);
+  assert.deepStrictEqual(s.ids(), ['loading'], 'those were jazz');
+  assert.deepStrictEqual(s.emitted, []);
+  s.asked[1].done([TWO]);
+  assert.deepStrictEqual(s.ids(), [TWO.id, 'reload']);
+  s.menu.close();
+  openGenre(s, 'pop');
+  s.menu.close();
+  s.asked[2].done([ONE]);
+  assert.deepStrictEqual(s.emitted, ['redraw'], 'a closed menu is not drawn');
+});
+
+t('the menu stays open while a list is read, and ten seconds more once it came', function () {
+  var s = setup();
+  openGenre(s, 'jazz');
+  s.elapse();
+  s.elapse();
+  assert.ok(s.menu.isOpen(), 'the stations are being asked one by one: the viewer is waiting for them');
+  assert.deepStrictEqual(s.emitted, []);
+  s.asked[0].done([ONE]);
+  assert.deepStrictEqual(s.elapse(), [10000]);
+  assert.ok(!s.menu.isOpen());
+  assert.deepStrictEqual(s.emitted, ['redraw', 'closed']);
+});
+
+t('a favourite of the directory plays from the favourites, with its address', function () {
+  var s = setup();
+  s.settings.set('favourites', [ONE]);
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.ids().slice(0, 4), ['off', 'favourites', 'search', 'genre-ambient']);
+  s.goTo('favourites');
+  s.menu.press('choose');
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), ONE.id);
+  assert.deepStrictEqual(s.settings.get('station'), ONE);
+  assert.strictEqual(s.focused().value, 'Jazz One');
+});
+
+t('a station that is no longer known reads as music off', function () {
+  var s = setup();
+  s.settings.set('music', ONE.id);
+  s.menu.open();
+  s.goTo('music');
+  assert.strictEqual(s.focused().value, 'Apagada');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.ids().slice(0, 3), ['off', 'search', 'genre-ambient']);
 });
 
 t('Back on the music page changes nothing and returns to Music', function () {
@@ -342,4 +513,338 @@ t('Back on the music page changes nothing and returns to Music', function () {
   assert.strictEqual(s.focused().id, 'music');
   assert.strictEqual(s.settings.get('music'), 'off');
   assert.deepStrictEqual(s.emitted, []);
+});
+
+// ── Searching for a station by name ──
+
+function toSearch(s) {
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('search');
+  s.menu.press('choose');
+  s.goTo('by-name');
+  s.menu.press('choose');
+}
+
+t('with the country of the TV known, Music has Near me after Search: the stations of that country', function () {
+  var s = setup('es', true);
+  var found = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Radio de Acá', url: 'http://stream.example/here' };
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.view().total, 22);
+  assert.deepStrictEqual(s.ids().slice(0, 4), ['off', 'search', 'near', 'genre-ambient']);
+  s.goTo('near');
+  assert.strictEqual(s.focused().label, 'Cerca de mí');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.view().title, 'Cerca de mí');
+  assert.deepStrictEqual(s.ids(), ['loading']);
+  assert.strictEqual(s.nearby.length, 1);
+  assert.deepStrictEqual(s.asked, [], 'no genre is asked for');
+  s.nearby[0]([found]);
+  assert.deepStrictEqual(s.emitted, ['redraw']);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.label; }), ['Radio de Acá', 'Recargar lista']);
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('station'), found);
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('near');
+  s.menu.press('choose');
+  s.nearby[1](null);
+  assert.deepStrictEqual(s.ids(), ['none', 'reload']);
+  s.menu.press('close');
+  assert.strictEqual(s.focused().id, 'near', 'Back returns to the row it came from');
+});
+
+t('the Music page can be opened straight away, on the row of the list last used', function () {
+  var s = setup('es', true);
+  var found = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Jazz One', url: 'http://stream.example/jazz' };
+  s.menu.openMusic();
+  assert.strictEqual(s.menu.isOpen(), true);
+  assert.strictEqual(s.menu.view().title, 'Música');
+  assert.strictEqual(s.focused().id, 'off');
+  assert.strictEqual(s.elapse().length, 1);
+  assert.strictEqual(s.menu.isOpen(), false, 'it closes by itself like the menu opened with OK');
+  s.menu.openMusic();
+  s.goTo('genre-jazz');
+  s.menu.press('choose');
+  s.asked[0].done([found]);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), found.id);
+  assert.strictEqual(s.menu.view().title, 'Highdrift');
+  assert.strictEqual(s.focused().id, 'music', 'the main page is left on Music');
+  s.menu.close();
+  s.menu.openMusic();
+  assert.strictEqual(s.focused().id, 'genre-jazz', 'though the row of the favourite came in above it');
+  s.menu.press('choose');
+  s.asked[1].done([found]);
+  assert.strictEqual(s.focused().label, 'Jazz One');
+  s.menu.press('close');
+  s.menu.press('close');
+  assert.strictEqual(s.menu.view().title, 'Highdrift');
+  assert.strictEqual(s.focused().id, 'music');
+  s.menu.close();
+  s.menu.open();
+  assert.strictEqual(s.focused().id, 'next', 'OK still opens the menu at its top');
+});
+
+t('a station of Near me or of a search keeps the genre the relay gave it, and a favourite keeps its own', function () {
+  var s = setup('es', true);
+  var rock = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Rock de Acá', url: 'http://stream.example/rock', genre: 'rock' };
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('near');
+  s.menu.press('choose');
+  s.nearby[0]([rock]);
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('station'), rock);
+  s.menu.press('choose');
+  s.goTo('favourite');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('favourites'), [rock]);
+});
+
+t('choosing a station remembers the list it was chosen from, each station with its genre', function () {
+  var s = setup('es', true);
+  var rock = { id: 'rb-33333333-2222-3333-4444-555555555555', name: 'Rock de Acá', url: 'http://stream.example/3', genre: 'rock' };
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('genre-jazz');
+  s.menu.press('choose');
+  s.asked[0].done([ONE, TWO]);
+  s.goTo(TWO.id);
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('around'), [{ id: ONE.id, name: ONE.name, url: ONE.url, genre: 'jazz' },
+    { id: TWO.id, name: TWO.name, url: TWO.url, genre: 'jazz' }]);
+  s.menu.press('choose');
+  s.goTo('near');
+  s.menu.press('choose');
+  s.nearby[0]([ONE, rock]);
+  s.goTo(rock.id);
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('around'), [ONE, rock], 'outside a genre, with the genre the relay said');
+  s.menu.press('choose');
+  s.goTo('earlier');
+  s.menu.press('choose');
+  s.goTo('jazz');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('around').map(function (each) { return each.id; }), STATIONS.map(function (each) { return each.id; }));
+});
+
+t('the list of a genre ends with Reload list: it says loading and asks for the list anew', function () {
+  var s = setup();
+  var one = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Uno', url: 'http://stream.example/1' };
+  var two = { id: 'rb-22222222-2222-3333-4444-555555555555', name: 'Dos', url: 'http://stream.example/2' };
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('genre-rock');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.ids(), ['loading'], 'nothing to reload while it loads');
+  assert.ok(!s.asked[0].fresh);
+  s.asked[0].done([one]);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.id, row.label]; }), [[one.id, 'Uno'], ['reload', 'Recargar lista']]);
+  assert.strictEqual(s.focused().id, one.id);
+  s.menu.press('up');
+  assert.strictEqual(s.focused().id, 'reload', 'one step up from the first station');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.ids(), ['loading']);
+  assert.strictEqual(s.menu.view().title, 'Rock');
+  assert.deepStrictEqual([s.asked.length, s.asked[1].tag, s.asked[1].fresh], [2, 'rock', true]);
+  s.asked[1].done([two, one]);
+  assert.deepStrictEqual(s.ids(), [two.id, one.id, 'reload']);
+  assert.strictEqual(s.focused().id, two.id);
+  s.goTo('reload');
+  s.menu.press('choose');
+  s.asked[2].done(null);
+  assert.deepStrictEqual(s.ids(), ['none', 'reload'], 'a list that did not come can be asked for again');
+  assert.strictEqual(s.settings.get('music'), 'off', 'Reload is no station');
+});
+
+t('Near me can be reloaded too; the favourites, the stations of 1.0 and what a search found cannot', function () {
+  var s = setup('es', true);
+  var one = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Uno', url: 'http://stream.example/1' };
+  s.settings.set('favourites', [one]);
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('near');
+  s.menu.press('choose');
+  s.nearby[0]([one]);
+  assert.deepStrictEqual(s.ids(), [one.id, 'reload']);
+  s.goTo('reload');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.nearbyFresh, [undefined, true]);
+  s.nearby[1]([one]);
+  s.menu.press('close');
+  ['favourites', 'earlier'].forEach(function (id) {
+    s.goTo(id);
+    s.menu.press('choose');
+    assert.strictEqual(s.ids().indexOf('reload'), -1, id);
+    s.menu.press('close');
+  });
+  s.goTo('search');
+  s.menu.press('choose');
+  s.menu.press('choose');
+  s.menu.answer('uno');
+  s.searched[0].done([one]);
+  assert.deepStrictEqual(s.ids(), [one.id]);
+});
+
+t('without the country of the TV there is no Near me', function () {
+  var s = setup();
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  assert.strictEqual(s.ids().indexOf('near'), -1);
+});
+
+t('Search asks for a name on a page of its own, and lists the stations found under that name', function () {
+  var s = setup();
+  var found = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Rock FM', url: 'http://stream.example/rock' };
+  s.menu.open();
+  assert.strictEqual(s.menu.typing(), false);
+  toSearch(s);
+  assert.strictEqual(s.menu.typing(), true);
+  var view = s.menu.view();
+  assert.strictEqual(view.title, 'Por nombre');
+  assert.strictEqual(view.ask, true);
+  assert.deepStrictEqual(view.rows, []);
+  s.menu.press('down');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.typing(), true, 'the keys of the menu do nothing here');
+  s.menu.answer('  rock   fm ');
+  assert.strictEqual(s.menu.typing(), false);
+  assert.deepStrictEqual(s.searched.map(function (each) { return each.words; }), ['rock fm']);
+  assert.strictEqual(s.menu.view().title, 'rock fm');
+  assert.strictEqual(s.menu.view().ask, false);
+  assert.deepStrictEqual(s.ids(), ['loading']);
+  s.searched[0].done([found]);
+  assert.deepStrictEqual(s.emitted, ['redraw']);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.label; }), ['Rock FM']);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), found.id);
+  assert.deepStrictEqual(s.settings.get('station'), found);
+  assert.deepStrictEqual(s.emitted, ['redraw', 'music']);
+});
+
+t('Search offers two ways, by name and by tag: each has its own field and asks only its own', function () {
+  var s = setup();
+  var one = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Hard', url: 'http://stream.example/1', genre: 'rock' };
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('search');
+  s.menu.press('choose');
+  var view = s.menu.view();
+  assert.strictEqual(view.title, 'Buscar');
+  assert.strictEqual(s.menu.typing(), false);
+  assert.deepStrictEqual(view.rows.map(function (row) { return [row.id, row.label]; }), [['by-name', 'Por nombre'], ['by-tag', 'Por etiqueta']]);
+  s.goTo('by-tag');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.typing(), true);
+  assert.strictEqual(s.menu.view().title, 'Por etiqueta', 'the field says what is looked for');
+  s.menu.answer('rock');
+  assert.deepStrictEqual(s.searched.map(function (each) { return [each.words, each.by]; }), [['rock', 'tag']]);
+  s.searched[0].done([one]);
+  assert.deepStrictEqual(s.ids(), [one.id]);
+  s.menu.press('close');
+  assert.strictEqual(s.menu.view().title, 'Buscar', 'Back returns to the two ways');
+  s.goTo('by-name');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.view().title, 'Por nombre');
+  s.menu.answer('rock');
+  assert.deepStrictEqual([s.searched[1].words, s.searched[1].by], ['rock', 'name']);
+});
+
+t('what was searched for and found is kept under the two ways, the last first; choosing one searches again', function () {
+  var s = setup();
+  var one = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Hard', url: 'http://stream.example/1' };
+  function search(way, words, found) {
+    s.goTo(way);
+    s.menu.press('choose');
+    s.menu.answer(words);
+    s.searched[s.searched.length - 1].done(found);
+    s.menu.press('close');
+  }
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('search');
+  s.menu.press('choose');
+  search('by-tag', 'rock', [one]);
+  assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return [row.id, row.label, row.value]; }), [
+    ['by-name', 'Por nombre', null], ['by-tag', 'Por etiqueta', null], ['past-0', 'rock', 'Por etiqueta'], ['clear', 'Borrar historial', null]]);
+  assert.strictEqual(s.focused().id, 'past-0', 'Back returns to the search just made');
+  search('by-name', 'zzzz', null);
+  search('by-name', 'yyyy', []);
+  assert.deepStrictEqual(s.settings.get('searches'), [{ words: 'rock', by: 'tag' }], 'one that found nothing is not kept');
+  search('by-name', 'Radio Uno', [one]);
+  search('by-name', 'rock', [one]);
+  assert.deepStrictEqual(s.settings.get('searches'), [{ words: 'rock', by: 'name' }, { words: 'Radio Uno', by: 'name' }, { words: 'rock', by: 'tag' }]);
+  search('by-tag', 'ROCK', [one]);
+  assert.deepStrictEqual(s.settings.get('searches'), [{ words: 'ROCK', by: 'tag' }, { words: 'rock', by: 'name' }, { words: 'Radio Uno', by: 'name' }],
+    'the same search again goes first, once');
+  var asked = s.searched.length;
+  s.goTo('past-2');
+  s.menu.press('choose');
+  assert.strictEqual(s.menu.typing(), false, 'nothing to type');
+  assert.strictEqual(s.menu.view().title, 'Radio Uno');
+  assert.deepStrictEqual([s.searched[asked].words, s.searched[asked].by], ['Radio Uno', 'name']);
+  s.searched[asked].done([one]);
+  s.menu.press('close');
+  assert.strictEqual(s.focused().label, 'Radio Uno');
+  assert.strictEqual(s.focused().id, 'past-0');
+  s.goTo('clear');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.ids(), ['by-name', 'by-tag']);
+  assert.strictEqual(s.focused().id, 'by-name');
+  assert.deepStrictEqual(s.settings.get('searches'), []);
+});
+
+t('a search with nothing found says so, and Back returns to Search and then to Music', function () {
+  var s = setup();
+  toSearch(s);
+  s.menu.answer('zzzz');
+  s.searched[0].done(null);
+  assert.deepStrictEqual(s.ids(), ['none']);
+  s.menu.press('close');
+  assert.strictEqual(s.menu.view().title, 'Buscar');
+  assert.strictEqual(s.focused().id, 'by-name');
+  s.menu.press('close');
+  assert.strictEqual(s.menu.view().title, 'Música');
+  assert.strictEqual(s.focused().id, 'search');
+});
+
+t('leaving the field, or one letter alone, returns to the two ways without asking anybody', function () {
+  var s = setup();
+  toSearch(s);
+  s.menu.answer(null);
+  assert.strictEqual(s.menu.typing(), false);
+  assert.strictEqual(s.focused().id, 'by-name');
+  s.menu.press('choose');
+  s.menu.answer(' a ');
+  assert.strictEqual(s.focused().id, 'by-name');
+  s.menu.press('choose');
+  s.menu.press('close');
+  assert.strictEqual(s.focused().id, 'by-name', 'Back leaves the field too');
+  assert.strictEqual(s.searched.length, 0);
+  s.menu.answer('rock');
+  assert.strictEqual(s.searched.length, 0, 'an answer nobody asked for is not taken');
+});
+
+t('the menu waits a minute for a name, from the last letter, and then closes', function () {
+  var s = setup();
+  toSearch(s);
+  s.menu.touch();
+  assert.deepStrictEqual(s.elapse(), [60000]);
+  assert.strictEqual(s.menu.isOpen(), false);
+  assert.strictEqual(s.menu.typing(), false);
+  assert.deepStrictEqual(s.emitted, ['closed']);
+  s.menu.touch();
+  assert.deepStrictEqual(s.elapse(), [], 'a closed menu waits for nothing');
 });
