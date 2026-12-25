@@ -143,7 +143,7 @@ The Music page in order and favourites with the right arrow (2.0.2), 2026-12-25:
 
 - On the Tizen 5.0 TV and the Tizen 10 TV, 2026-12-25 (2.0.2): installed on both over 2.0.1, and the owner reported that it works. What he looked at on each was not written down; he was asked to check the order of Music, the star with the right arrow, the line at the foot of a list and the page of favourites, and whether the star and the arrow are drawn.
 
-The package of 2.0.0, 2026-12-25: the code of build 2.0.2 with the number changed and nothing else, compared file by file with the package that was on both TVs. The tests pass on Node 26 and Node 4. The Tizen 5.0 TV took it over build 2.0.2, a higher number, without the app being removed first, and reports version 2.0.0 with the app open. The owner looked at it and reported that it was fine, and that the favourites were still there. The Tizen 10 TV still holds build 2.0.2.
+The package of 2.0.0, 2026-12-25: the code of build 2.0.2 with the number changed and nothing else, compared file by file with the package that was on both TVs. The tests pass on Node 26 and Node 4. The Tizen 5.0 TV took it over build 2.0.2, a higher number, without the app being removed first, and reports version 2.0.0 with the app open. The owner looked at it and reported that it was fine, and that the favourites were still there. The Tizen 10 TV took it the same way, over build 2.0.2 and without the app being removed, and reports version 2.0.0 with the app open. The owner looked at it and reported that it worked, favourites and all.
 
 ## Not checked
 
