@@ -2,7 +2,7 @@
 
 Apple's aerial videos, full screen, on Samsung TVs (Tizen).
 
-The app reads the catalogue Apple publishes and plays the videos from Apple's servers. It ships no videos or thumbnails of its own, so the whole app is only 0.40 MB.
+The app reads the catalogue Apple publishes and plays the videos from Apple's servers. It ships no videos or thumbnails of its own, so the whole app is only 0.41 MB.
 
 ## What it does
 
