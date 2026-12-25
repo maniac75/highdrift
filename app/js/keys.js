@@ -34,6 +34,8 @@
     if (code === UP) return 'up';
     if (code === DOWN) return 'down';
     if (code === OK) return 'choose';
+    // The right arrow marks the row it is on: a station of a list becomes a favourite, or stops being one.
+    if (code === RIGHT) return 'mark';
     if (code === BACK) return 'close';
     if (code === EXIT) return 'exit';
     return 'ignore';

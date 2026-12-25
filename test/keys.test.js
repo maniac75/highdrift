@@ -45,8 +45,12 @@ t('with the menu open: arrows move, OK chooses, Back closes, Exit leaves', funct
   assert.strictEqual(keyAction(EXIT, true), 'exit');
 });
 
+t('with the menu open: the right arrow marks the row, a station as a favourite', function () {
+  assert.strictEqual(keyAction(RIGHT, true), 'mark');
+});
+
 t('with the menu open: any other key is ignored', function () {
-  [LEFT, RIGHT, 403, 65].forEach(function (code) {
+  [LEFT, 403, 65].forEach(function (code) {
     assert.strictEqual(keyAction(code, true), 'ignore', 'key ' + code);
   });
 });

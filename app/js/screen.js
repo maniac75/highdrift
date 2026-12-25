@@ -146,6 +146,8 @@
           panel.appendChild(line);
         });
         if (view.below) panel.appendChild(cell('more below', ''));
+        // What a key does on this page, at the foot of the panel.
+        if (view.hint) panel.appendChild(cell('hint', view.hint));
         if (view.picture) {
           var picture = document.createElement('img');
           picture.className = 'picture';

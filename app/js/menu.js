@@ -8,6 +8,7 @@
   var STATIONS = radio.STATIONS;
   var GENRES = radio.GENRES;
   var FAVOURITES_AT_MOST = root.FAVOURITES_AT_MOST || require('./settings').FAVOURITES_AT_MOST;
+  var STAR = '\u2605';
   var CLOSE_AFTER_MS = 10000;
   // A name is typed slowly with a remote.
   var TYPING_MS = 60000;
@@ -83,16 +84,12 @@
 
     function genreName(genre) { return genre.text ? say(genre.text) : genre.name; }
 
+    // The rows of Music keep their places, whatever plays and whatever is kept: Off, Search, Favourites, then the lists.
     function musicRows() {
       var playing = radio.chosenStation(settings);
       var rows = [{ id: 'off', label: say('musicOff'), value: !playing }];
-      // With the list full the row says how many there are, in place of the empty mark.
-      if (playing) {
-        rows.push({ id: 'favourite', label: say('favourite') + ' · ' + playing.name,
-          value: isFavourite(playing.id) || (full() ? FAVOURITES_AT_MOST + '/' + FAVOURITES_AT_MOST : false) });
-      }
-      if (settings.get('favourites').length) rows.push({ id: 'favourites', label: say('favourites'), value: arrow() });
       rows.push({ id: 'search', label: say('search'), value: arrow() });
+      rows.push({ id: 'favourites', label: say('favourites'), value: arrow() });
       if (info.near) rows.push({ id: 'near', label: say('near'), value: arrow() });
       if (info.speaking) rows.push({ id: 'tongues', label: say('byLanguage'), value: arrow() });
       rows = rows.concat(GENRES.map(function (genre) {
@@ -126,19 +123,34 @@
       return playing ? playing.name : say('musicOff');
     }
 
+    // The favourites are listed as they were when their page opened: one taken out stays in sight, to be put back.
     function stationsOf(list) {
       if (list.id === 'earlier') return STATIONS;
-      if (list.id === 'favourites') return settings.get('favourites');
       return list.found;
+    }
+
+    // A favourite has a star and the station that plays a tick; one that is both has both.
+    function marks(id, playing) {
+      if (isFavourite(id)) return id === playing ? STAR + ' \u2713' : STAR;
+      return id === playing;
+    }
+
+    // The station that plays, when the page of favourites does not have it: the row that adds it.
+    function toAdd() {
+      var playing = radio.chosenStation(settings);
+      if (!listed || listed.id !== 'favourites' || !playing) return null;
+      return listed.found.some(function (station) { return station.id === playing.id; }) ? null : playing;
     }
 
     function stationRows() {
       var stations = stationsOf(listed);
       var playing = settings.get('music');
+      var adding = toAdd();
       var rows;
       if (stations === undefined) return [{ id: 'loading', label: say('loading') }];
-      if (!stations || !stations.length) rows = [{ id: 'none', label: say('noStations') }];
-      else rows = stations.map(function (station) { return { id: station.id, label: station.name, value: station.id === playing }; });
+      if (!stations || !stations.length) rows = adding ? [] : [{ id: 'none', label: say('noStations') }];
+      else rows = stations.map(function (station) { return { id: station.id, label: station.name, value: marks(station.id, playing) }; });
+      if (adding) rows.unshift({ id: 'add', label: '+ ' + adding.name });
       // A list the relay made can be made anew: the TV keeps it, and a station may have stopped since.
       if (reloads(listed)) rows.push({ id: 'reload', label: say('reload') });
       return rows;
@@ -184,6 +196,7 @@
       // A list opens at its first station; the one playing is marked, wherever it is.
       page = 'stations';
       focus = 0;
+      if (id === 'favourites') mine.found = settings.get('favourites');
       if (id === 'earlier' || id === 'favourites') return;
       load(mine);
     }
@@ -209,15 +222,34 @@
       else info.stations(mine.id, got, fresh);
     }
 
-    function toggleFavourite() {
-      var playing = radio.chosenStation(settings);
+    // Makes a station a favourite, or takes it out. No more are kept than the TV keeps: the page says so.
+    function toggleFavourite(station) {
       var kept = settings.get('favourites');
-      if (!playing) return;
-      if (isFavourite(playing.id)) kept = kept.filter(function (station) { return station.id !== playing.id; });
-      // No more than the TV keeps: the row says so.
+      if (isFavourite(station.id)) kept = kept.filter(function (each) { return each.id !== station.id; });
       else if (full()) return;
-      else kept.push({ id: playing.id, name: playing.name, url: playing.url, genre: playing.genre });
+      else kept.push({ id: station.id, name: station.name, url: station.url, genre: station.genre });
       settings.set('favourites', kept);
+    }
+
+    // The right arrow, on a station of a list.
+    function mark(id) {
+      var station = (stationsOf(listed) || []).filter(function (each) { return each.id === id; })[0];
+      if (station) toggleFavourite(ofList(station));
+    }
+
+    // The row of the favourites that adds the station that plays: it joins the list in sight.
+    function addPlaying() {
+      var playing = toAdd();
+      if (!playing) return;
+      toggleFavourite(playing);
+      if (isFavourite(playing.id)) listed.found.push({ id: playing.id, name: playing.name, url: playing.url, genre: playing.genre });
+    }
+
+    // Under a list of stations: the key that keeps one, or that no more are kept.
+    function hint() {
+      if (page !== 'stations' || !listed) return null;
+      if (listed.id !== 'favourites' && !(stationsOf(listed) || []).length) return null;
+      return full() ? STAR + ' ' + FAVOURITES_AT_MOST + '/' + FAVOURITES_AT_MOST : '\u2192 ' + STAR + ' ' + say('favourite');
     }
 
     function mainRows() {
@@ -378,8 +410,6 @@
         settings.set('music', 'off');
         toMain();
         emit('music');
-      } else if (id === 'favourite') {
-        toggleFavourite();
       } else if (id === 'search') {
         musicFocus = focus;
         lastList = id;
@@ -409,6 +439,10 @@
       if (id === 'reload' && reloads(listed)) {
         focus = 0;
         load(listed, true);
+        return;
+      }
+      if (id === 'add') {
+        addPlaying();
         return;
       }
       if (!station) return;
@@ -444,7 +478,8 @@
         enter(id);
       } else if (id === 'music') {
         enter(id);
-        musicRows().forEach(function (row, i) { if (row.id === 'favourite') focus = i; });
+        // On the row of the list last used, as the short way to this page does.
+        musicRows().forEach(function (row, i) { if (row.id === lastList || row.id === 'genre-' + lastList) focus = i; });
       } else if (id === 'language') {
         enter(id);
         languageRows().forEach(function (row, i) { if (row.value) focus = i; });
@@ -477,7 +512,7 @@
         mainFocus = 0;
         restartWait();
       },
-      // Straight to the Music page, on the row of the list last used: rows come and go above it.
+      // Straight to the Music page, on the row of the list last used.
       openMusic: function () {
         open = true;
         page = 'music';
@@ -509,6 +544,8 @@
           else back();
         } else if (action === 'up' || action === 'down') {
           if (page !== 'about' && list.length) focus = (focus + (action === 'up' ? list.length - 1 : 1)) % list.length;
+        } else if (action === 'mark') {
+          if (page === 'stations' && list[focus]) mark(list[focus].id);
         } else if (action === 'choose' && list[focus]) {
           if (page === 'main') chooseMain(list[focus].id);
           else if (page === 'categories') toggleCategory(list[focus].id);
@@ -534,6 +571,7 @@
           rtl: !!language().rtl,
           // How many rows the page has in all: rows holds only those that fit on the screen.
           total: list.length,
+          hint: hint(),
           above: first > 0,
           below: first + VISIBLE < list.length,
           rows: list.slice(first, first + VISIBLE).map(function (row, i) {

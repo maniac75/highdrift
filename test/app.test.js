@@ -1793,3 +1793,29 @@ t('the version is the same wherever it is written', function () {
   assert.strictEqual(widget && widget[1], app.APP_VERSION, 'config.xml');
   assert.strictEqual(require('../package.json').version, app.APP_VERSION, 'package.json');
 });
+
+t('the right arrow keeps the station under it as a favourite while a list is open, and changes video when the menu is closed', function () {
+  var two = { id: 'rb-22222222-2222-3333-4444-555555555555', name: 'Jazz Two', url: 'http://stream.example/two' };
+  var w = world();
+  var plays;
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'genre-jazz');
+  w.genres[0].done([DIRECT, two]);
+  plays = w.plays.length;
+  assert.strictEqual(w.screen.menu.hint, '\u2192 \u2605 Favorita');
+  w.app.key(DOWN);
+  assert.strictEqual(w.app.key(RIGHT), true);
+  assert.deepStrictEqual(w.settings.get('favourites'), [{ id: two.id, name: two.name, url: two.url, genre: 'jazz' }]);
+  assert.deepStrictEqual(w.screen.menu.rows.map(function (row) { return row.value; }), [false, '\u2605', null], 'the star is drawn at once');
+  assert.strictEqual(w.plays.length, plays, 'the video stays');
+  assert.deepStrictEqual(w.radio, [], 'and no station starts');
+  w.app.key(BACK);
+  w.app.key(BACK);
+  w.app.key(BACK);
+  assert.strictEqual(w.screen.menu, null);
+  w.app.key(RIGHT);
+  assert.strictEqual(w.plays.length, plays + 1, 'with the menu closed the arrow is the next video');
+});

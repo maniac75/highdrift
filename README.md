@@ -49,7 +49,7 @@ The genre has a line of its own over the name of the station: the genre of the l
 
 From version 1.0: Ambient Sleeping Pill, a.m. ambient, Ambient Modern, ChillTrax, Radio Swiss Pop, Radio Swiss Jazz, Radio Swiss Classic, KEXP, Choice Classic Rock and Rock & Soul Ichiban (WFMU). They are the ten stations the first version came with, kept at the end of the list for whoever had chosen one.
 
-Favourites: the station that plays can be kept, in Music, and the kept ones have their own list. Fifty are kept at most: with the list full, the row says 50/50 until one is taken out.
+Favourites: in any list of stations the right arrow of the remote keeps the station it is on, or takes it out; a star marks the kept ones, beside the tick of the one that plays, and the foot of the list says which key it is. Favourites has its own row in Music, always in the same place after Off and Search. Its page lists them, offers the station that plays when it is not one of them, and leaves one just taken out in sight until the page is left, so that a slip can be undone. Fifty are kept at most: with the list full, the foot of the list says 50/50 until one is taken out.
 
 The app connects straight to each station's own stream. The stations are not part of this project and are not affiliated with it. If you like one, visit its site: several live on donations. If you run one and want it out, open an issue.
 

@@ -150,6 +150,11 @@ html, body {
 #menu .more { display: block; width: 0; height: 0; margin: 0 auto; border: 12px solid transparent; }
 #menu .more.above { border-top: 0; border-bottom-color: rgba(255, 255, 255, 0.5); margin-top: -18px; margin-bottom: 6px; }
 #menu .more.below { border-bottom: 0; border-top-color: rgba(255, 255, 255, 0.5); margin-top: 10px; }
+/* At the foot of a list of stations, on the side the clock leaves free: the key that keeps a favourite. */
+#menu .hint {
+  position: absolute; left: 62px; bottom: 60px; max-width: 360px; font-size: 26px;
+  color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 #menu .picture {
   display: block; width: 216px; height: 216px; margin: 40px auto 0;
   border: 16px solid #fff; border-radius: 12px;

@@ -292,6 +292,19 @@ t('a long page marks that more rows are above or below', function () {
   assert.deepStrictEqual(marks(), []);
 });
 
+t('a page that has a hint shows it under its rows, and one that has none does not', function () {
+  var doc = fakeDocument();
+  var view = screen.createScreen(doc, waits());
+  function hints() {
+    return doc.byId.menu.children.filter(function (child) { return child.className === 'hint'; }).map(function (child) { return child.textContent; });
+  }
+  view.menu({ title: 'Jazz', rows: [{ id: 'a', label: 'Jazz One', value: '\u2605', focused: true }], hint: '\u2192 \u2605 Favorita' });
+  assert.deepStrictEqual(hints(), ['\u2192 \u2605 Favorita']);
+  assert.strictEqual(doc.byId.menu.children[1].children[1].textContent, '\u2605', 'the star of a favourite is drawn as it comes');
+  view.menu({ title: 'Highdrift', rows: [], hint: null });
+  assert.deepStrictEqual(hints(), []);
+});
+
 t('the page takes the language chosen, and reads from right to left when it does', function () {
   var doc = fakeDocument();
   var view = screen.createScreen(doc, waits());

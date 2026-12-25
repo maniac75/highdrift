@@ -139,6 +139,10 @@ After the review of the code, 2026-12-25 (build 2.0.1), checked on a computer wi
 - On the Tizen 10 TV, 2026-12-25 (2.0.1): installed over the 2.0.0 that was there, and the owner reported that it works. Which of the changes of the review he tried was not written down.
 - On the Tizen 5.0 TV, 2026-12-25 (2.0.1): installed over the 2.0.0 that was there. The owner paused the video and still heard music: it came from the soundbar, which was playing on its own and not what the TV sent. With the soundbar connected to the TV, the music stopped with the pause and he reported that it works. Which other changes of the review he tried was not written down.
 
+The Music page in order and favourites with the right arrow (2.0.2), 2026-12-25: asked for by the owner, who found the way to keep a favourite hard to guess (choose the station, go back to Music and find a row there) and wanted Search right under Off. Seen on a computer only, in a browser at the size of the TV, in Spanish and in Arabic: the star, the tick and the line at the foot of the list do not run into the rows or the clock.
+
+- On the Tizen 5.0 TV and the Tizen 10 TV, 2026-12-25 (2.0.2): installed on both over 2.0.1, and the owner reported that it works. What he looked at on each was not written down; he was asked to check the order of Music, the star with the right arrow, the line at the foot of a list and the page of favourites, and whether the star and the arrow are drawn.
+
 ## Not checked
 
 - The menu and the place names in every language but English and Spanish, by a native speaker.
