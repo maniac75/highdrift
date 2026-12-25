@@ -389,6 +389,30 @@ t('the station that plays can be made a favourite, and the favourites have their
   assert.deepStrictEqual(s.ids().slice(0, 5), ['off', 'favourite', 'search', 'tongues', 'genre-ambient']);
 });
 
+t('fifty favourites are kept and no more: the row says so, and one of the fifty can still be taken out', function () {
+  var s = setup();
+  var many = [];
+  var i;
+  for (i = 0; i < 50; i++) {
+    many.push({ id: 'rb-' + ('00000000' + i).slice(-8) + '-2222-3333-4444-555555555555', name: 'Station ' + i, url: 'http://stream.example/' + i });
+  }
+  s.settings.set('favourites', many);
+  s.settings.set('music', 'jazz');
+  s.menu.open();
+  s.goTo('music');
+  s.menu.press('choose');
+  s.goTo('favourite');
+  assert.strictEqual(s.focused().value, '50/50', 'full, in place of the empty mark');
+  s.menu.press('choose');
+  assert.deepStrictEqual(s.settings.get('favourites'), many, 'nothing is added and nothing is lost');
+  s.settings.set('station', many[7]);
+  s.settings.set('music', many[7].id);
+  assert.strictEqual(s.focused().value, true);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('favourites').length, 49);
+  assert.strictEqual(s.focused().value, false, 'and there is room again');
+});
+
 var ONE = { id: 'rb-11111111-2222-3333-4444-555555555555', name: 'Jazz One', url: 'http://stream.example/1' };
 var TWO = { id: 'rb-22222222-2222-3333-4444-555555555555', name: 'Jazz Two', url: 'http://stream.example/2' };
 
@@ -429,6 +453,23 @@ t('a genre asks for its stations, says it is loading and lists them when they co
   s.asked[1].done([ONE, TWO]);
   assert.strictEqual(s.focused().id, ONE.id, 'the list opens at its first station, wherever the one playing is');
   assert.deepStrictEqual(s.menu.view().rows.map(function (row) { return row.value; }), [false, true, null], 'which is marked');
+});
+
+t('a station whose address is too long for the TV to keep is not chosen: the music goes on as it was', function () {
+  var s = setup();
+  var long = { id: 'rb-33333333-2222-3333-4444-555555555555', name: 'Long', url: 'http://stream.example/live?token=' + new Array(520).join('k') };
+  openGenre(s, 'jazz');
+  s.asked[0].done([ONE, long]);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), ONE.id);
+  openGenre(s, 'rock');
+  s.asked[1].done([long, TWO]);
+  s.menu.press('choose');
+  assert.strictEqual(s.settings.get('music'), ONE.id, 'the station that played is still the one chosen');
+  assert.deepStrictEqual(s.settings.get('station'), { id: ONE.id, name: ONE.name, url: ONE.url, genre: 'jazz' }, 'and still known');
+  assert.deepStrictEqual(s.settings.get('around').map(function (each) { return each.id; }), [ONE.id], 'with the list it came from');
+  assert.deepStrictEqual(s.emitted, ['redraw', 'music', 'redraw'], 'the app is not told of a change');
+  assert.strictEqual(s.menu.view().title, 'Rock', 'the list stays open');
 });
 
 t('a genre with no answer says so, and Back returns to the genres', function () {

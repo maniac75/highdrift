@@ -8,6 +8,13 @@ var service = require('../service/relay');
 
 function bytes(text, encoding) { return new Buffer(text, encoding || 'utf8'); }
 
+// The stations of these tests are on this machine, which the reader does not ask unless told to.
+function readHere(address, done, options) {
+  options = options || {};
+  options.local = true;
+  song.readSong(address, done, options);
+}
+
 // What a station sends between two stretches of sound: one byte with the length in 16s, then the text.
 function block(text, encoding) {
   var body = bytes(text, encoding);
@@ -66,7 +73,7 @@ function says(text, encoding, gap) {
 
 t('reads what the station says it is playing, and hangs up', function (done) {
   station(says("StreamTitle='Altus - Accessing the Coma';StreamUrl='';"), function (seen, close) {
-    song.readSong(seen.url + '/asp-s?sid=1', function (title) {
+    readHere(seen.url + '/asp-s?sid=1', function (title) {
       assert.strictEqual(title, 'Altus - Accessing the Coma');
       assert.ok(/^GET \/asp-s\?sid=1 HTTP\/1\.0\r\n/.test(seen.requests[0]), seen.requests[0]);
       assert.ok(/\r\nIcy-MetaData: 1\r\n/.test(seen.requests[0]), 'it asks for the titles');
@@ -86,10 +93,10 @@ t('an old station that answers ICY instead of HTTP is read too', function (done)
       head('ICY 200 OK', ['icy-name:Old', 'icy-metaint:16']), sound(16), block("StreamTitle='One - Two';")
     ]));
   }, function (seen, close) {
-    song.readSong(seen.url + '/', function (title) {
+    readHere(seen.url + '/', function (title) {
       assert.strictEqual(title, 'One - Two');
       // The player of a TV does not take that answer: asked whether a TV could play it, it is a failure.
-      song.readSong(seen.url + '/', function (forTv) {
+      readHere(seen.url + '/', function (forTv) {
         assert.strictEqual(forTv, null);
         close();
         done();
@@ -111,7 +118,7 @@ t('a title that comes in small pieces is put together', function (done) {
       setTimeout(more, 1);
     })();
   }, function (seen, close) {
-    song.readSong(seen.url + '/', function (title) {
+    readHere(seen.url + '/', function (title) {
       assert.strictEqual(title, 'Piece by Piece - A Long Enough Name');
       close();
       done();
@@ -121,7 +128,7 @@ t('a title that comes in small pieces is put together', function (done) {
 
 t('apostrophes and semicolons inside a title stay in it', function (done) {
   station(says("StreamTitle='Guns N' Roses - Sweet Child O' Mine; Live';StreamUrl='http://example.org/a';"), function (seen, close) {
-    song.readSong(seen.url + '/', function (title) {
+    readHere(seen.url + '/', function (title) {
       assert.strictEqual(title, "Guns N' Roses - Sweet Child O' Mine; Live");
       close();
       done();
@@ -153,11 +160,11 @@ t('a mark some stations put before the song is not shown', function () {
 
 t('a title in the old Latin letters reads the same as one in UTF-8', function (done) {
   station(says("StreamTitle='Beyonc\u00e9 - D\u00e9j\u00e0 Vu';", 'binary'), function (old, closeOld) {
-    song.readSong(old.url + '/', function (first) {
+    readHere(old.url + '/', function (first) {
       closeOld();
       assert.strictEqual(first, 'Beyonc\u00e9 - D\u00e9j\u00e0 Vu');
       station(says("StreamTitle='Beyonc\u00e9 - D\u00e9j\u00e0 Vu \u2013 \u65e5\u672c';", 'utf8'), function (modern, close) {
-        song.readSong(modern.url + '/', function (second) {
+        readHere(modern.url + '/', function (second) {
           assert.strictEqual(second, 'Beyonc\u00e9 - D\u00e9j\u00e0 Vu \u2013 \u65e5\u672c');
           close();
           done();
@@ -170,7 +177,7 @@ t('a title in the old Latin letters reads the same as one in UTF-8', function (d
 t('a title is cleaned and cut: one line, no odd signs, 200 letters at most', function (done) {
   var long = new Array(300).join('x');
   station(says("StreamTitle='  A\r\n\tB \u0007 - " + long + "';", 'utf8', 16), function (seen, close) {
-    song.readSong(seen.url + '/', function (title) {
+    readHere(seen.url + '/', function (title) {
       assert.strictEqual(title.indexOf('A B - xxx'), 0, JSON.stringify(title.slice(0, 20)));
       assert.strictEqual(title.length, 200);
       close();
@@ -181,19 +188,19 @@ t('a title is cleaned and cut: one line, no odd signs, 200 letters at most', fun
 
 t('a station that says nothing gives an empty title, not a failure', function (done) {
   station(says("StreamTitle='';StreamUrl='';"), function (blank, closeBlank) {
-    song.readSong(blank.url + '/', function (first) {
+    readHere(blank.url + '/', function (first) {
       closeBlank();
       assert.strictEqual(first, '');
       station(function (asked, socket) {
         socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['icy-metaint: 16']), sound(16), bytes('\u0000', 'binary'), sound(16)]));
       }, function (none, closeNone) {
-        song.readSong(none.url + '/', function (second) {
+        readHere(none.url + '/', function (second) {
           closeNone();
           assert.strictEqual(second, '');
           station(function (asked, socket) {
             socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['Content-Type: audio/aac']), sound(64)]));
           }, function (plain, close) {
-            song.readSong(plain.url + '/', function (third) {
+            readHere(plain.url + '/', function (third) {
               assert.strictEqual(third, '', 'no titles in this stream at all');
               close();
               done();
@@ -213,13 +220,13 @@ t('it asks as the player of a TV does, and a page is not a station', function (d
       socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['Content-Type: text/html;charset=utf-8']), bytes('<html><body>SHOUTcast</body></html>')]));
     } else says("StreamTitle='A - B';")(asked, socket);
   }, function (seen, close) {
-    song.readSong(seen.url + '/', function (title) {
+    readHere(seen.url + '/', function (title) {
       assert.strictEqual(title, null);
       close();
       station(function (asked, socket) {
         socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['Content-Type: application/ogg', 'icy-metaint: 16']), sound(16), block("StreamTitle='C - D';")]));
       }, function (ogg, closeOgg) {
-        song.readSong(ogg.url + '/', function (other) {
+        readHere(ogg.url + '/', function (other) {
           assert.strictEqual(other, 'C - D', 'sound by another name is sound');
           closeOgg();
           done();
@@ -234,12 +241,12 @@ t('it follows a station that has moved, three times at most', function (done) {
     if (count <= 3) { socket.end(head('HTTP/1.1 302 Found', ['Location: /hop' + count])); return; }
     says("StreamTitle='Found - At Last';")(asked, socket);
   }, function (seen, close) {
-    song.readSong(seen.url + '/start', function (title) {
+    readHere(seen.url + '/start', function (title) {
       assert.strictEqual(title, 'Found - At Last');
       assert.ok(/^GET \/hop3 /.test(seen.requests[3]));
       close();
       station(function (asked, socket) { socket.end(head('HTTP/1.1 302 Found', ['Location: /again'])); }, function (loop, closeLoop) {
-        song.readSong(loop.url + '/', function (lost) {
+        readHere(loop.url + '/', function (lost) {
           assert.strictEqual(lost, null);
           assert.strictEqual(loop.requests.length, 4);
           closeLoop();
@@ -252,19 +259,19 @@ t('it follows a station that has moved, three times at most', function (done) {
 
 t('a station that refuses, never answers or sends no end of headers gives no title', function (done) {
   station(function (asked, socket) { socket.end(head('HTTP/1.0 404 Not Found', [])); }, function (gone, closeGone) {
-    song.readSong(gone.url + '/', function (first) {
+    readHere(gone.url + '/', function (first) {
       closeGone();
       assert.strictEqual(first, null);
       station(function () {}, function (silent, closeSilent) {
         var began = Date.now();
-        song.readSong(silent.url + '/', function (second) {
+        readHere(silent.url + '/', function (second) {
           assert.strictEqual(second, null);
           assert.ok(Date.now() - began < 2000, 'it gives up when told to');
           setTimeout(function () {
             assert.strictEqual(silent.closed, 1, 'and hangs up');
             closeSilent();
             station(function (asked, socket) { socket.write(sound(40000)); }, function (endless, close) {
-              song.readSong(endless.url + '/', function (third) {
+              readHere(endless.url + '/', function (third) {
                 assert.strictEqual(third, null);
                 close();
                 done();
@@ -282,20 +289,20 @@ t('a station that answered and has not said its song when time is up says nothin
   station(function (asked, socket) {
     socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['Content-Type: audio/mpeg', 'icy-metaint: 32']), sound(16)]));
   }, function (slow, closeSlow) {
-    song.readSong(slow.url + '/', function (late) {
+    readHere(slow.url + '/', function (late) {
       assert.strictEqual(late, '', 'it is there: it has only not said its song');
-      song.readSong(slow.url + '/', function (strict) {
+      readHere(slow.url + '/', function (strict) {
         assert.strictEqual(strict, null, 'to one who did not ask so, it did not answer in time');
         closeSlow();
         // Sent on to another address, which is slow to answer: a station behind several doors.
         station(function (asked, socket, count) {
           if (count === 1) socket.end(head('HTTP/1.1 302 Found', ['Location: /there']));
         }, function (moved, closeMoved) {
-          song.readSong(moved.url + '/', function (sent) {
+          readHere(moved.url + '/', function (sent) {
             assert.strictEqual(sent, '', 'one that sent the asker on has answered too');
             closeMoved();
             station(function () {}, function (silent, closeSilent) {
-              song.readSong(silent.url + '/', function (none) {
+              readHere(silent.url + '/', function (none) {
                 assert.strictEqual(none, null, 'one that never said a word has not');
                 closeSilent();
                 done();
@@ -312,7 +319,7 @@ t('sound with the titles too far apart is not waited for', function (done) {
   station(function (asked, socket) {
     socket.write(Buffer.concat([head('HTTP/1.0 200 OK', ['icy-metaint: 9000000']), sound(64)]));
   }, function (seen, close) {
-    song.readSong(seen.url + '/', function (title) {
+    readHere(seen.url + '/', function (title) {
       assert.strictEqual(title, null);
       close();
       done();
@@ -323,10 +330,51 @@ t('sound with the titles too far apart is not waited for', function (done) {
 t('only web addresses are opened', function (done) {
   var left = 5;
   ['file:///etc/hosts', 'ftp://example.org/a', 'not an address', '', 'http://'].forEach(function (address) {
-    song.readSong(address, function (title) {
+    readHere(address, function (title) {
       assert.strictEqual(title, null, address);
       if (!--left) done();
     });
+  });
+});
+
+t('an address that cannot be read gives no title, and neither does a station that sends the asker on to one', function (done) {
+  readHere('http://%ff@example.invalid/a', function (title) {
+    assert.strictEqual(title, null);
+    station(function (asked, socket) {
+      socket.end(head('HTTP/1.0 302 Found', ['Location: http://%ff@elsewhere.invalid/live']));
+    }, function (seen, close) {
+      readHere(seen.url + '/live', function (moved) {
+        assert.strictEqual(moved, null);
+        close();
+        done();
+      });
+    });
+  });
+});
+
+t('a station of this machine is not asked, by its number or by a name that leads to it', function (done) {
+  station(says("StreamTitle='A - B';"), function (seen, close) {
+    song.readSong(seen.url + '/live', function (title) {
+      assert.strictEqual(title, null);
+      song.readSong(seen.url.replace('127.0.0.1', 'localhost') + '/live', function (named) {
+        assert.strictEqual(named, null);
+        assert.strictEqual(seen.open, 0, 'nobody knocked');
+        close();
+        done();
+      });
+    });
+  });
+});
+
+t('the addresses of this machine and of a home network are known, in both kinds of number', function () {
+  ['127.0.0.1', '127.8.9.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.1.1', '0.0.0.0', '100.64.0.1',
+    '224.0.0.1', '255.255.255.255', '::1', '::', 'fe80::1', 'febf::1', 'fd00::1', 'fc00::1', 'ff02::1', '::ffff:127.0.0.1',
+    '::ffff:7f00:1', '::ffff:192.168.1.1', '::FFFF:C0A8:0101', 'not an address', ''].forEach(function (address) {
+    assert.strictEqual(song.isHome(address), true, address);
+  });
+  ['8.8.8.8', '172.15.0.1', '172.32.0.1', '192.169.1.1', '100.63.0.1', '100.128.0.1', '223.255.255.255', '2001:4860:4860::8888',
+    '::ffff:8.8.8.8', '::ffff:808:808'].forEach(function (address) {
+    assert.strictEqual(song.isHome(address), false, address);
   });
 });
 
@@ -337,7 +385,7 @@ t('a station whose certificate comes from an authority this Node does not know i
     res.write(Buffer.concat([sound(16), block("StreamTitle='Behind - A Lock';"), sound(16)]));
     return true;
   }, function (secure) {
-    song.readSong('https://127.0.0.1:' + secure.port + '/live', function (title) {
+    readHere('https://127.0.0.1:' + secure.port + '/live', function (title) {
       assert.strictEqual(title, 'Behind - A Lock');
       secure.close();
       done();
@@ -365,7 +413,7 @@ function ask(port, path, headers, done) {
 
 t('the relay gives the title of a station as JSON', function (done) {
   station(says("StreamTitle='Darren Harper - Lattice';"), function (seen, close) {
-    withRelay({}, function (port, end) {
+    withRelay({ local: true }, function (port, end) {
       ask(port, '/song?url=' + encodeURIComponent(seen.url + '/ama-s?a=1&b=2'), {}, function (res, body) {
         assert.strictEqual(res.statusCode, 200);
         assert.deepEqual(JSON.parse(body), { title: 'Darren Harper - Lattice' });
@@ -382,7 +430,7 @@ t('the relay gives the title of a station as JSON', function (done) {
 
 t('the relay says 502 for a station that cannot be asked, 400 for no web address', function (done) {
   station(function (asked, socket) { socket.end(head('HTTP/1.0 404 Not Found', [])); }, function (seen, close) {
-    withRelay({}, function (port, end) {
+    withRelay({ local: true }, function (port, end) {
       ask(port, '/song?url=' + encodeURIComponent(seen.url + '/'), {}, function (gone) {
         assert.strictEqual(gone.statusCode, 502);
         close();
@@ -405,8 +453,31 @@ t('a web page cannot make the relay ask a station', function (done) {
   withRelay({ readSong: function (address, answer) { asked++; answer('x'); } }, function (port, end) {
     ask(port, '/song?url=' + encodeURIComponent('http://example.org/a'), { origin: 'https://example.org' }, function (res) {
       assert.strictEqual(res.statusCode, 403);
-      assert.strictEqual(asked, 0);
-      end(done);
+      // A picture on a page names no Origin, but the page it is on.
+      ask(port, '/song?url=' + encodeURIComponent('http://example.org/a'), { referer: 'https://example.org/page' }, function (pictured) {
+        assert.strictEqual(pictured.statusCode, 403);
+        assert.strictEqual(asked, 0);
+        end(done);
+      });
+    });
+  });
+});
+
+t('the relay does not ask a station of this machine, and an address it cannot read does not stop it', function (done) {
+  station(says("StreamTitle='A - B';"), function (seen, close) {
+    withRelay({}, function (port, end) {
+      ask(port, '/song?url=' + encodeURIComponent(seen.url + '/admin?do=1'), {}, function (res) {
+        assert.strictEqual(res.statusCode, 502);
+        assert.strictEqual(seen.open, 0, 'nobody knocked');
+        ask(port, '/song?url=' + encodeURIComponent('http://%ff@example.invalid/a'), {}, function (odd) {
+          assert.strictEqual(odd.statusCode, 502);
+          ask(port, '/ready', {}, function (still) {
+            assert.strictEqual(still.statusCode, 200);
+            close();
+            end(done);
+          });
+        });
+      });
     });
   });
 });

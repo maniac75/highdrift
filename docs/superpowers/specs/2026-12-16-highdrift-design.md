@@ -1,5 +1,7 @@
 # Highdrift: diseño de la primera versión
 
+> Diseño de la primera versión, tal como se escribió el 16-dic-2026. No se mantiene al día: la app cambió después. Lo que hace hoy está en el README.
+
 Fecha: 16-dic-2026. Estado: aprobado por el dueño.
 
 ## Intención

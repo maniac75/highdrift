@@ -1,5 +1,7 @@
 # Highdrift Implementation Plan
 
+> Plan of the first version, kept as it was written on 2026-12-16. It is not kept up: the app has changed since. What the app does today is in the README.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** App para TV Samsung que reproduce los videos aéreos de Apple a pantalla completa, con un cambio corto y suave entre uno y otro.

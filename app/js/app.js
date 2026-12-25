@@ -2,8 +2,8 @@
 // screen saver and sleep timer. createApp takes every part from outside, so it
 // runs the same on the TV and in the tests; boot() at the end builds the TV parts.
 (function (root) {
-  var APP_VERSION = '2.0.0';
-  var SERVICE_VERSION = '2.0.0';
+  var APP_VERSION = '2.0.1';
+  var SERVICE_VERSION = '2.0.1';
   var SERVICE_PORT = 18743;
   var RETRY_MS = 10000;
   var LEFT_MS = 500;
@@ -40,6 +40,7 @@
     var startedAt = null;  // when the video on screen began; null while it changes
     var pausedAt = null;   // when the viewer paused; null while it plays
     var silenced = false;  // the pause stopped the music: it comes back with the video
+    var quieted = 'off';   // the station the pause stopped: another one chosen meanwhile is a new choice
     var point = null;      // the timed text on screen; null for the video's first one
     var onScreen = null;   // the last video that appeared: the next is chosen before it leaves
     var asked = null;      // the address the player was last asked for
@@ -85,7 +86,7 @@
     function show(video) {
       var token = ++playToken;
       leaveVideo();
-      if (silenced) playMusic();
+      unquiet();
       asked = null;
       // The name belongs to the video that is leaving: it goes with it.
       screen.place(null);
@@ -191,6 +192,7 @@
       if (startedAt === null || pausedAt !== null || !player.pause()) return;
       pausedAt = tv.now();
       cancelLength = cancel(cancelLength);
+      quieted = station;
       if (station !== 'off') { stopMusic(); silenced = true; }
       screen.paused(true);
       tv.screenSaver(true);
@@ -202,8 +204,16 @@
       endPause();
       tv.screenSaver(false);
       player.resume();
-      if (silenced) playMusic();
+      unquiet();
       armLength(0);
+    }
+
+    // The music the pause stopped comes back. A station chosen meanwhile starts here, and the
+    // directory hears of it as of any new choice.
+    function unquiet() {
+      if (!silenced) return;
+      playMusic();
+      if (station !== 'off' && station !== quieted) relay.chose(station);
     }
 
     function endPause() {
@@ -238,7 +248,8 @@
           if (title === null) title = songMisses < 2 ? song : '';
           if (title === song) return;
           song = title;
-          if (alwaysNamed() || settings.get('place') && !menu.isOpen()) showStation();
+          // The radio may sound before the catalogue has come, and the menu with it.
+          if (alwaysNamed() || settings.get('place') && !(menu && menu.isOpen())) showStation();
         });
       })();
     }
@@ -297,9 +308,14 @@
 
     // ── Music ──
 
-    // Plays what the settings say. The videos never wait for it.
+    // Plays what the settings say. The videos never wait for it. During a pause nothing sounds:
+    // a station chosen then waits for the video, as the one that played does.
     function playMusic() {
       var wanted = parts.chosenStation(settings);
+      if (pausedAt !== null) {
+        silenced = !!wanted;
+        return;
+      }
       silenced = false;
       if (!wanted) stopMusic();
       else radio.play(wanted);
@@ -322,7 +338,14 @@
 
     function changeMusic() {
       var before = station;
+      var waiting;
       playMusic();
+      if (pausedAt !== null) {
+        // Chosen during a pause: it is named, and starts with the video.
+        waiting = parts.chosenStation(settings);
+        if (waiting) screen.station(waiting.name, undefined, genreText());
+        return;
+      }
       if (station !== 'off' && station !== before) {
         relay.chose(station);
         sounding = null;
@@ -373,7 +396,8 @@
         wait: tv.wait
       };
       menu = parts.createMenu(settings, catalog, menuInfo, chosen);
-      show(playlist.current());
+      // A catalogue that comes while the app is hidden starts no video: visible() does.
+      if (!hiddenNow) show(playlist.current());
     }
 
     function loadCatalog() {
@@ -381,7 +405,8 @@
       parts.catalogStore.refresh(settings.get('language'), function (error, fresh) {
         if (exiting || playlist || token !== textsToken) return;
         if (fresh) begin(fresh);
-        else goOffline(loadCatalog);
+        // Hidden, it does not ask again and again: visible() asks.
+        else if (!hiddenNow) goOffline(loadCatalog);
       });
     }
 
@@ -558,6 +583,7 @@
         hiddenNow = true;
         playToken++;
         cancelRetry = cancel(cancelRetry);
+        cancelClock = cancel(cancelClock);
         leaveVideo();
         stopMusic();
         if (menu) menu.close();

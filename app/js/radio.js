@@ -136,16 +136,14 @@
     }
 
     return {
-      // A station of the list by its id, or any other whole: { id, name, url }.
-      play: function (which) {
-        var wanted = typeof which === 'string' ? stationById(which) : which;
+      // A station whole: { id, name, url }. Anything else stops the music.
+      play: function (wanted) {
         if (!wanted || !wanted.url) { stop(); return; }
         if (station && wanted.id === station.id && wanted.url === station.url) return;
         station = wanted;
         open();
       },
-      stop: stop,
-      current: function () { return station ? station.id : null; }
+      stop: stop
     };
   }
 

@@ -64,6 +64,8 @@
     }).map(function (each) { return { words: each.words, by: each.by }; }).slice(0, SEARCHES_AT_MOST);
   }
 
+  root.FAVOURITES_AT_MOST = FAVOURITES_AT_MOST;
+
   root.createSettings = function (storage, tvLanguage) {
     var language = speech.languageFor(tvLanguage);
     var rules = {
@@ -102,7 +104,6 @@
     if (!stored || typeof stored !== 'object' || stored instanceof Array) stored = {};
     Object.keys(rules).forEach(function (key) {
       values[key] = rules[key].fresh ? rules[key].fallback : clean(key, stored[key]);
-
     });
 
     function copy(value) {

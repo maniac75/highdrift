@@ -68,10 +68,9 @@ t('the list is the ten approved stations', function () {
 
 t('play opens the stream and says when it sounds, once', function () {
   var s = setup();
-  s.radio.play('jazz');
+  s.radio.play(radio.stationById('jazz'));
   assert.strictEqual(s.last().src, radio.stationById('jazz').url);
   assert.strictEqual(s.last().plays, 1);
-  assert.strictEqual(s.radio.current(), 'jazz');
   assert.deepStrictEqual(s.started, []);
   s.last().fire('playing');
   s.last().fire('waiting');
@@ -83,16 +82,16 @@ t('play opens the stream and says when it sounds, once', function () {
 
 t('the station already on is not opened again', function () {
   var s = setup();
-  s.radio.play('jazz');
-  s.radio.play('jazz');
+  s.radio.play(radio.stationById('jazz'));
+  s.radio.play(radio.stationById('jazz'));
   assert.strictEqual(s.audios.length, 1);
 });
 
 t('another station closes the one before, whose events no longer count', function () {
   var s = setup();
-  s.radio.play('jazz');
+  s.radio.play(radio.stationById('jazz'));
   var old = s.last();
-  s.radio.play('kexp');
+  s.radio.play(radio.stationById('kexp'));
   assert.strictEqual(old.pauses, 1);
   assert.strictEqual(old.src, '', 'its connection is closed');
   old.fire('playing');
@@ -105,12 +104,11 @@ t('another station closes the one before, whose events no longer count', functio
 t('stop silences and forgets; an unknown station does the same', function () {
   ['stop', 'nope'].forEach(function (how) {
     var s = setup();
-    s.radio.play('asp');
+    s.radio.play(radio.stationById('asp'));
     if (how === 'stop') s.radio.stop();
-    else s.radio.play(how);
+    else s.radio.play(radio.stationById(how));
     assert.strictEqual(s.last().pauses, 1);
     assert.strictEqual(s.last().src, '');
-    assert.strictEqual(s.radio.current(), null);
     s.last().fire('playing');
     s.advance(120000);
     assert.deepStrictEqual(s.started, []);
@@ -121,7 +119,7 @@ t('stop silences and forgets; an unknown station does the same', function () {
 t('a failed stream is opened again after 10 s, until it is stopped', function () {
   ['error', 'ended'].forEach(function (event) {
     var s = setup();
-    s.radio.play('asp');
+    s.radio.play(radio.stationById('asp'));
     s.last().fire(event);
     s.advance(9999);
     assert.strictEqual(s.audios.length, 1);
@@ -138,7 +136,7 @@ t('a failed stream is opened again after 10 s, until it is stopped', function ()
 t('a play that is refused or throws counts as a failure', function () {
   [{ refuses: true }, { throws: true }].forEach(function (options) {
     var s = setup(options);
-    s.radio.play('asp');
+    s.radio.play(radio.stationById('asp'));
     s.advance(9999);
     assert.strictEqual(s.audios.length, 1);
     s.advance(1);
@@ -148,7 +146,7 @@ t('a play that is refused or throws counts as a failure', function () {
 
 t('a station that takes 14 s to start is not a failure; one silent for 30 s is opened again', function () {
   var s = setup();
-  s.radio.play('ichiban');
+  s.radio.play(radio.stationById('ichiban'));
   s.last().fire('waiting');
   s.advance(14000);
   assert.strictEqual(s.audios.length, 1);
@@ -157,7 +155,7 @@ t('a station that takes 14 s to start is not a failure; one silent for 30 s is o
   assert.strictEqual(s.audios.length, 1);
 
   s = setup();
-  s.radio.play('ichiban');
+  s.radio.play(radio.stationById('ichiban'));
   s.advance(29999);
   assert.strictEqual(s.audios.length, 1);
   s.advance(1);
@@ -166,7 +164,7 @@ t('a station that takes 14 s to start is not a failure; one silent for 30 s is o
 
 t('music that runs out for 20 s is opened again', function () {
   var s = setup();
-  s.radio.play('asp');
+  s.radio.play(radio.stationById('asp'));
   s.last().fire('playing');
   s.last().fire('waiting');
   s.advance(19999);
@@ -194,9 +192,8 @@ t('a station of the directory plays whole, and is not opened again while it is o
   assert.deepStrictEqual(s.started, [ONE.id]);
   s.radio.play({ id: ONE.id, name: 'Jazz One', url: 'http://stream.example/1' });
   assert.strictEqual(s.audios.length, 1);
-  assert.strictEqual(s.radio.current(), ONE.id);
   s.radio.play({ id: 'rb-none', name: 'No address' });
-  assert.strictEqual(s.radio.current(), null);
+  assert.strictEqual(s.last().src, '', 'one without an address stops the music');
 });
 
 t('the genres are tags of the directory, each with a name or a text', function () {

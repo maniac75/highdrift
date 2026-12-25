@@ -68,7 +68,7 @@
       favourite: 'Preferita', favourites: 'Preferite', earlier: 'Dalla versione 1.0', noStations: 'Nessuna radio disponibile', classical: 'Classica', electronic: 'Elettronica', latin: 'Latina', reload: 'Ricarica elenco', clearSearches: 'Cancella cronologia', byName: 'Per nome', byTag: 'Per etichetta', meditation: 'Meditazione', christmas: 'Natale', search: 'Cerca',
       near: 'Vicino a me', byLanguage: 'Per lingua'
     },
-    // ── added in 1.0.0 (the words of the stations in 1.1.0): written by machine, not yet read by native speakers ──
+    // ── added in 1.0.0 (the words of the stations in 2.0.0): written by machine, not yet read by native speakers ──
     'es-ES': {
       title: 'Highdrift', next: 'Siguiente vídeo', categories: 'Categorías', quality: 'Calidad', clock: 'Reloj', on: 'Activado', off: 'Desactivado',
       place: 'Nombre del lugar', briefly: 'Unos segundos', always: 'Siempre', no: 'No', sleep: 'Apagado automático', never: 'Nunca',

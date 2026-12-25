@@ -2,6 +2,7 @@
 // title inside the sound, every so many bytes, for whoever asks with Icy-MetaData. This reads up
 // to the first title and hangs up. It speaks to the socket itself: old stations answer "ICY 200 OK",
 // which Node's own HTTP refuses. Node 4 on Tizen 5.0: ES5 and nothing newer than Buffer.concat.
+var dns = require('dns');
 var net = require('net');
 var tls = require('tls');
 var url = require('url');
@@ -18,6 +19,31 @@ var SOUND = /^(audio\/|application\/(ogg|octet-stream))/i;
 // An old Node does not know the authorities of today. A title is only ever shown as text, so a
 // station whose certificate cannot be traced is read all the same; anything else wrong is not.
 var UNKNOWN_AUTHORITY = /^(UNABLE_TO_GET_ISSUER_CERT|UNABLE_TO_GET_ISSUER_CERT_LOCALLY|UNABLE_TO_VERIFY_LEAF_SIGNATURE|SELF_SIGNED_CERT_IN_CHAIN|CERT_HAS_EXPIRED)$/;
+
+// Whether an address is of this machine or of a home network: the reader goes out to the
+// stations of the world, and whoever makes it ask must not reach the router or the other
+// things of the house through it. What is no address at all counts as one of them.
+function isHome(address) {
+  var text = String(address).toLowerCase();
+  var kind = net.isIP(text);
+  var parts;
+  var mapped;
+  if (kind === 4) {
+    parts = text.split('.').map(Number);
+    return parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || parts[0] >= 224 ||
+      parts[0] === 169 && parts[1] === 254 || parts[0] === 192 && parts[1] === 168 ||
+      parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31 || parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127;
+  }
+  if (kind !== 6) return true;
+  // An old number written inside a new one: ::ffff:127.0.0.1, or the same as ::ffff:7f00:1.
+  mapped = /^(?:0*:)*:?ffff:(?:(\d+\.\d+\.\d+\.\d+)|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(text);
+  if (mapped && mapped[1]) return isHome(mapped[1]);
+  if (mapped) {
+    parts = [parseInt(mapped[2], 16), parseInt(mapped[3], 16)];
+    return isHome([parts[0] >> 8, parts[0] & 255, parts[1] >> 8, parts[1] & 255].join('.'));
+  }
+  return /^[0:]+1?$/.test(text) || /^f[cd]/.test(text) || /^fe[89ab]/.test(text) || /^ff/.test(text);
+}
 
 function clean(text) {
   return text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
@@ -48,11 +74,13 @@ function titleOf(block) {
 // options.late: what to answer for a station that has answered (with sound, or by sending the
 // asker on to another address) and has not said its song when time is up. A station behind
 // several addresses takes a slow TV longer than that, and it is not a dead one.
+// options.local: the stations of this machine and of the home network are asked too.
 function readSong(address, done, options) {
   options = options || {};
   var finished = false;
   var socket = null;
   var alive = false;
+  var turns = 0;     // one for each address opened: an answer to an earlier lookup is not this one's
   var timer = setTimeout(function () { finish(alive && options.late !== undefined ? options.late : null); }, options.timeoutMs || TIMEOUT_MS);
 
   function finish(title) {
@@ -63,11 +91,30 @@ function readSong(address, done, options) {
     done(title);
   }
 
+  // The station is looked up first and asked at the number that came: a name cannot lead to
+  // the home network, the first time or when it is looked up again.
   function open(from, hops, strict) {
-    var target = url.parse(String(from));
+    var target = null;
+    var turn = ++turns;
+    // An address Node cannot read is one that cannot be asked.
+    try { target = url.parse(String(from)); } catch (e) {}
+    if (!target || target.protocol !== 'https:' && target.protocol !== 'http:' || !target.hostname) { finish(null); return; }
+    if (socket) socket.destroy();
+    socket = null;
+    function found(error, address) {
+      if (finished || turn !== turns) return;
+      if (error || !address || !options.local && isHome(address)) { finish(null); return; }
+      connect(target, String(address), from, hops, strict);
+    }
+    if (net.isIP(target.hostname)) found(null, target.hostname);
+    else {
+      try { dns.lookup(target.hostname, found); } catch (e) { finish(null); }
+    }
+  }
+
+  function connect(target, address, from, hops, strict) {
     var secure = target.protocol === 'https:';
-    if (!secure && target.protocol !== 'http:' || !target.hostname) { finish(null); return; }
-    var where = { host: target.hostname, port: Number(target.port) || (secure ? 443 : 80) };
+    var where = { host: address, port: Number(target.port) || (secure ? 443 : 80) };
     if (secure) {
       where.rejectUnauthorized = strict;
       if (!net.isIP(target.hostname)) where.servername = target.hostname;
@@ -80,7 +127,6 @@ function readSong(address, done, options) {
     var block = [];
     var blockBytes = 0;
     var mine = null;
-    if (socket) socket.destroy();
     try { mine = secure ? tls.connect(where) : net.connect(where); } catch (e) { finish(null); return; }
     socket = mine;
 
@@ -116,7 +162,9 @@ function readSong(address, done, options) {
       // but the player of a TV does not take it for an answer.
       if (options.web && !/^HTTP\//.test(lines[0])) { finish(null); return; }
       if (code >= 300 && code < 400 && headers.location) {
-        if (hops) { alive = true; open(url.resolve(String(from), headers.location), hops - 1, true); }
+        var onward = null;
+        try { onward = url.resolve(String(from), headers.location); } catch (e) {}
+        if (hops && onward) { alive = true; open(onward, hops - 1, true); }
         else finish(null);
         return;
       }
@@ -154,4 +202,4 @@ function readSong(address, done, options) {
   open(address, MAX_HOPS, true);
 }
 
-module.exports = { readSong: readSong, titleOf: titleOf };
+module.exports = { readSong: readSong, titleOf: titleOf, isHome: isHome };

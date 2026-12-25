@@ -12,7 +12,7 @@ var song = require('./song');
 var directory = require('./stations');
 
 var NAME = 'highdrift';
-var VERSION = '2.0.0';
+var VERSION = '2.0.1';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
@@ -193,7 +193,9 @@ function createRelay(options) {
   var catalogWaiting = null;
   var readSong = choose(options.readSong, song.readSong);
   var songs = 0;
-  var stations = choose(options.stations, null) || directory.createStations({ agent: 'Highdrift/' + VERSION });
+  // local: the stations of this machine and of the home network are asked too. Only the tests say so.
+  var local = !!options.local;
+  var stations = choose(options.stations, null) || directory.createStations({ agent: 'Highdrift/' + VERSION, local: local });
 
   function ask(path, method, range, onAnswer, onError) {
     var headers = { 'accept-encoding': 'identity' };
@@ -443,12 +445,19 @@ function createRelay(options) {
     return found ? found[1] : 'en';
   }
 
+  // A browser names the page a request comes from: in Origin when the page asks by itself, in
+  // Referer when it is a picture on it. The app is no web page and names neither.
+  function fromPage(req) {
+    return /^https?:/i.test(req.headers.origin || '') || /^https?:/i.test(req.headers.referer || '');
+  }
+
   // What the station at ?url= says it is playing. The relay opens that address itself, so a
-  // web page, which names itself in Origin, is turned away: only the app may ask.
+  // web page is turned away: only the app may ask. The reader does not go to this machine or
+  // to the home network either, whoever asks.
   function serveSong(req, res) {
     var found = /[?&]url=([^&]+)/.exec(req.url);
     var address = null;
-    if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+    if (fromPage(req)) return refuse(res, 403);
     try { address = decodeURIComponent(found[1]); } catch (e) {}
     if (!address || !/^https?:\/\/[^\/]/i.test(address)) return refuse(res, 400);
     if (songs >= SONGS_AT_ONCE) return refuse(res, 503);
@@ -460,7 +469,7 @@ function createRelay(options) {
         'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store'
       });
       res.end(JSON.stringify({ title: title }));
-    });
+    }, { local: local });
   }
 
   // The stations of a genre, and the word that the viewer chose one. Only for the app.
@@ -473,7 +482,7 @@ function createRelay(options) {
     var fresh = /[?&]fresh=1(?:&|$)/.test(req.url);
     var language = /[?&]lang=([A-Za-z]{2}(?:-[A-Za-z]{2})?)(?:&|$)/.exec(req.url);
     var wanted = null;
-    if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+    if (fromPage(req)) return refuse(res, 403);
     try { wanted = decodeURIComponent(found[2]); } catch (e) {}
     if (!wanted) return refuse(res, 400);
     function hand(list) {
@@ -491,7 +500,7 @@ function createRelay(options) {
 
   function countStation(req, res) {
     var found = /[?&]id=([^&]+)/.exec(req.url);
-    if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+    if (fromPage(req)) return refuse(res, 403);
     if (!found) return refuse(res, 400);
     stations.click(found[1]);
     res.writeHead(204, { 'access-control-allow-origin': '*' });
@@ -500,8 +509,7 @@ function createRelay(options) {
 
   function handle(req, res) {
     if (req.method === 'POST' && req.url === '/stop') {
-      // A browser names the page a POST comes from. The app is no web page.
-      if (/^https?:/i.test(req.headers.origin || '')) return refuse(res, 403);
+      if (fromPage(req)) return refuse(res, 403);
       res.on('finish', function () { stop(exit); });
       return res.end();
     }
@@ -552,7 +560,7 @@ function createRelay(options) {
 var installed = createRelay();
 
 module.exports = {
-  NAME: NAME, VERSION: VERSION, PORT: PORT, createRelay: createRelay,
+  VERSION: VERSION, PORT: PORT, createRelay: createRelay,
   onStart: function () { installed.start(); },
   onRequest: function () { installed.start(); },
   onStop: function () { installed.stop(); }

@@ -1,5 +1,7 @@
 # Highdrift 0.2.0: radios, duración de los videos e idiomas (diseño corto)
 
+> Diseño de la versión 0.2.0, tal como se escribió el 16-dic-2026. No se mantiene al día: las radios cambiaron después. Lo que hace hoy está en el README.
+
 ## Para qué
 Los videos de Apple no traen sonido. Highdrift debe tener música propia mientras pasan los videos, sin depender de otra app y sin cuentas.
 

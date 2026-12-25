@@ -103,12 +103,8 @@ Stations by genre and favourites, checked on a computer on 2026-12-24, not on a 
 - The relay asked Radio Browser for the fifteen genres: thirty stations each, about 2 s a genre, also on Node 4, whose own list of authorities accepted the directory's certificate. The Node of the TV may not: then the same server is asked without the lock.
 - Between half and most of the stations of a genre are served over https. Whether the 2019 TV plays each of them was not tried.
 
-## Not checked
+The builds that led to 2.0.0, one note for each, in the order they were made:
 
-- The menu and the place names in every language but English and Spanish, by a native speaker.
-- The time from a cold start on Tizen 5.0, with the relay not yet running.
-- Runs longer than about 15 minutes.
-- The sleep timer on a real TV.
 - On the Tizen 5.0 TV, 2026-12-24 (1.1.1): the list of a genre came from the directory and a station of it played. The name of a station from the directory was long enough to push the word Music out of its row in the main menu; a value is now cut at six tenths of its row. Not seen again on the TV yet.
 - On a computer, 2026-12-24: of ninety stations of three genres, eighty-one said their song. Of the other nine, some send an empty title, some no metadata at all, and one its own name.
 - On a computer, 2026-12-24 (1.1.2): the fifteen genres of then gave thirty stations each, 449 different names in 450 places, none of Christmas (which got a genre of its own after this), in 6 to 8.5 s a genre the first time and at once for the next six hours. Before, with the stations taken as the directory gave them, 69 filled 143 places and Christmas stations led several lists. How long the 2019 TV takes to ask the stations is not measured.
@@ -132,3 +128,21 @@ Stations by genre and favourites, checked on a computer on 2026-12-24, not on a 
 - A station behind several addresses (1.1.14), 2026-12-24: in that list the owner missed "Top Hits", the most listened of the genre, which is first when the list is made on a computer. Its address sends the asker on three times (four secure connections one after another) before any sound comes: 3.6 seconds on a computer with the Node of Tizen 5.0, of the four each station is given, so the TV, which is slower, most likely ran out of time and left it out as one that does not answer. This is an inference: what the service did on the TV cannot be read from outside. Asked with a limit of two seconds on the computer, the station was left out before the change and is kept after it. A station that has answered when its time is up, with sound or by sending the asker on, is now listed with those that say nothing. The same station was seen to put a mark before its titles ("ADWTAG_200000 - artist - song"), which is not shown now. Seen on the Tizen 5.0 TV the same day: the station is in Hits, it plays, and its song shows as artist and song, with no mark before it. Where in the list it stands was not noted. Installed on the Tizen 10 TV the same day, from 1.1.10: it opens and says its version; its lists and songs were not looked at there yet.
 - By language (1.1.15), 2026-12-24: the owner asked for a menu by language, after seeing that another program that reads the same directory offers one. Music has By language after Near me: the thirty-two languages of the app, that of the menu first, and the most listened stations of the one chosen, kept and reloaded as the other lists and followed by CH+ and CH−. Asked of the real directory from a computer, thirteen languages gave a list in about eight seconds: thirty stations in Spanish (those of Spain first), English, Japanese and Chinese, twenty to twenty-nine in Portuguese, Hebrew, Greek, Czech, Indonesian, Malay, Thai and Catalan, and seven in Vietnamese, which has few in the directory. Through the relay run on the computer the Spanish list had twenty-two: the big stations of Spain send the asker on before any sound comes and some do not answer in time. A second asking came from what the relay keeps, and a language the app does not have was refused. Installed on the Tizen 10 TV the same day, from 1.1.14: it opens and says its version, and there the owner saw By language work. Installed on the Tizen 5.0 TV after that, from 1.1.14: it opens and says its version, and the owner saw By language work there too.
 - The package of 2.0.0, 2026-12-24: the same as 1.1.15 but for the number. Installed on the Tizen 10 TV and then on the Tizen 5.0 TV, each said 2.0.0 and the app on screen half a minute later, and the owner saw it work on both. What he looked at on each was not written down.
+
+After the review of the code, 2026-12-25 (build 2.0.1), checked on a computer with the tests on Node 26 and Node 4; on the TVs only as the last two notes say:
+
+- The relay no longer asks a station of the TV itself or of the home network for its song, by its number or by a name that leads to it, and a web page that says where it comes from in Referer is refused as one that says it in Origin. Before, a page with no Origin could make the relay open an address of the home network.
+- An address that cannot be read, of a station or of where a station sends the asker on, gives no title. Before, it stopped the relay: seen with a made-up address on Node 4 and on Node 26. None of the 25,000 most listened stations of the directory had such an address that day.
+- A station with an address longer than 500 letters is left out of the lists, and choosing one that a kept list still holds leaves the music as it was. Before, choosing it turned the music off: 26 of the 20,402 stations the app could list among those 25,000 had one, the longest of 827 letters.
+- The lookup of the directory's servers is waited for four seconds. Before, with a name server that did not answer, Node 4 gave up after 54 s and Node 26 after 22 s.
+- A station chosen during a pause waits for the video; the fifty-first favourite is refused in sight, with 50/50 on its row; hidden, the app neither asks for the catalogue again nor draws the clock; a long name is cut between two words.
+- On the Tizen 10 TV, 2026-12-25 (2.0.1): installed over the 2.0.0 that was there, and the owner reported that it works. Which of the changes of the review he tried was not written down.
+- On the Tizen 5.0 TV, 2026-12-25 (2.0.1): installed over the 2.0.0 that was there. The owner paused the video and still heard music: it came from the soundbar, which was playing on its own and not what the TV sent. With the soundbar connected to the TV, the music stopped with the pause and he reported that it works. Which other changes of the review he tried was not written down.
+
+## Not checked
+
+- The menu and the place names in every language but English and Spanish, by a native speaker.
+- The time from a cold start on Tizen 5.0, with the relay not yet running.
+- Runs longer than about 15 minutes.
+- The sleep timer on a real TV.
+- On either TV, one by one: the changes of the review of 2026-12-25 other than the pause (see Version 2.0.0).

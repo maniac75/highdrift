@@ -11,6 +11,9 @@ var SERVER = /^[a-z0-9-]+\.api\.radio-browser\.info$/;
 // Asked only when the lookup gives nothing.
 var KNOWN = ['de1.api.radio-browser.info', 'fi1.api.radio-browser.info'];
 var TIMEOUT_MS = 8000;
+// For the lookup: it answers in a moment, or a name server that drops the question leaves an
+// old Node waiting most of a minute, longer than the app waits for a list.
+var LOOKUP_MS = 4000;
 var MAX_BYTES = 2 * 1024 * 1024;
 var SERVERS_AT_MOST = 3;
 var SERVERS_MS = 3600000;
@@ -121,6 +124,9 @@ var MOSTLY = 0.5;
 var SEASONAL = /christmas|x-?mas|weihnacht|navidad|navide|\bno[eë]l\b|\bnatale\b/i;
 var MAX_KBPS = 192;
 var MAX_NAME = 40;
+// The app keeps the station chosen, and no address longer than this: a longer one could be
+// listed and never played. They are few, and carry a ticket that runs out.
+var MAX_ADDRESS = 500;
 // The names show on a TV in a living room.
 var UNFIT = /\b(erotic|porn|sex|xxx)/i;
 // What the audio element of a TV plays as it comes.
@@ -198,9 +204,18 @@ var HOW_SENT_BARE = /[\s|-]+\d+\s*k(bps|bit\/s)?(\s*(mp3|aac\+?))?\s*$/i;
 // And its quality after a bar: "| HQ".
 var HOW_GOOD = /\s*\|\s*(hq|hd|sd)\s*$/i;
 
+// A name too long is cut between two words, when that leaves at least half of it.
+function short(name) {
+  var cut = name.slice(0, MAX_NAME);
+  var space = cut.lastIndexOf(' ');
+  if (name.length <= MAX_NAME) return name;
+  if (name.charAt(MAX_NAME) !== ' ' && space >= MAX_NAME / 2) cut = cut.slice(0, space);
+  return cut.replace(/[\s,;:|&(\[-]+$/, '');
+}
+
 function clean(text) {
-  return String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(HOW_SENT, '').replace(HOW_SENT_BARE, '').replace(HOW_GOOD, '')
-    .replace(/^[\s#*_.|>~=+!:-]+|[\s#*_|<~=+:-]+$/g, '').replace(/\s+/g, ' ').slice(0, MAX_NAME).replace(/ $/, '');
+  return short(String(text).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(HOW_SENT, '').replace(HOW_SENT_BARE, '').replace(HOW_GOOD, '')
+    .replace(/^[\s#*_.|>~=+!:-]+|[\s#*_|<~=+:-]+$/g, '').replace(/\s+/g, ' '));
 }
 
 function createStations(options) {
@@ -213,7 +228,10 @@ function createStations(options) {
   var readSong = options.readSong || song.readSong;
   // probe(url, done(what it plays)): a text, '' when it says nothing, null when it does not answer.
   // A station that answered and was slow to say its song says nothing: it is not a dead one.
-  var probe = options.probe || function (url, done) { readSong(url, done, { timeoutMs: TRY_MS, web: true, late: '' }); };
+  // options.local: the stations of this machine and of the home network are asked too (the tests).
+  var probe = options.probe || function (url, done) {
+    readSong(url, done, { timeoutMs: TRY_MS, web: true, late: '', local: !!options.local });
+  };
   var wait = options.wait || function (ms, fn) {
     var timer = setTimeout(fn, ms);
     return function () { clearTimeout(timer); };
@@ -227,13 +245,22 @@ function createStations(options) {
   var waiting = {};  // the same -> the callbacks of those who asked while it was read
 
   function withServers(done) {
+    var settled = false;
+    var cancel;
     if (servers && now() - serversAt < SERVERS_MS) { done(servers.slice()); return; }
-    resolve(function (found) {
-      var named = (found || []).filter(function (name) { return SERVER.test(name); });
+    // The first of the two: the answer of the lookup, or its time running out.
+    function settle(found) {
+      var named;
+      if (settled) return;
+      settled = true;
+      cancel();
+      named = (found || []).filter(function (name) { return SERVER.test(name); });
       servers = shuffle(named.length ? named : KNOWN);
       serversAt = now();
       done(servers.slice());
-    });
+    }
+    cancel = wait(LOOKUP_MS, function () { settle(null); });
+    resolve(settle);
   }
 
   // read(text) -> what was asked for, or undefined when the text is not it. done(that, or null)
@@ -366,7 +393,7 @@ function createStations(options) {
       var own = !known ? { genre: genre, share: 1 } : genreBy(name, tags);
       if (!STATION.test(id) || excluded.indexOf(id) >= 0) return;
       if (!own || own.genre !== genre || UNFIT.test(name)) return;
-      if (!name || !/^https?:\/\/[^\/\s]+/i.test(url) || /\s/.test(url)) return;
+      if (!name || url.length > MAX_ADDRESS || !/^https?:\/\/[^\/\s]+/i.test(url) || /\s/.test(url)) return;
       if (each.hls || !each.lastcheckok || CODECS.indexOf(String(each.codec).toUpperCase()) < 0) return;
       var named = known && says(lower, genre);
       if (known && own.share < FILLS && !named) return;
@@ -393,8 +420,8 @@ function createStations(options) {
   // done(the stations to list): those mostly of the genre, then the others; in each group those
   // that say what they play, then the silent ones, then, if the list would be short, those there
   // was no time to hear from, in the order they came. One that fails is left out. If none answers, the trouble may be
-  // here: all are listed. plain: one that answers is as good with a song as without.
-  function sort(stations, done, plain) {
+  // here: all are listed. asListed: one that answers is as good with a song as without.
+  function sort(stations, done, asListed) {
     var said = [];
     var next = 0;
     var running = 0;
@@ -410,7 +437,7 @@ function createStations(options) {
       over = true;
       cancel();
       stations.forEach(function (each, i) {
-        var group = said[i] || plain && said[i] === '' ? 0 : said[i] === '' ? 1 : said[i] === undefined ? 2 : -1;
+        var group = said[i] || asListed && said[i] === '' ? 0 : said[i] === '' ? 1 : said[i] === undefined ? 2 : -1;
         if (group < 0) return;
         if (group < 2) heard++;
         // Those of the genre first; among them those in a language of the viewer, then those there
@@ -441,7 +468,7 @@ function createStations(options) {
         }
         running--;
         said[i] = typeof title !== 'string' ? null : isName(title, stations[i].name) ? '' : title;
-        if ((said[i] || plain && said[i] === '') && stations[i].mostly && !stations[i].far) songs++;
+        if ((said[i] || asListed && said[i] === '') && stations[i].mostly && !stations[i].far) songs++;
         more();
       });
     }
@@ -469,9 +496,9 @@ function createStations(options) {
 
   // The stations some paths of the directory give, picked for a genre (null: any) and heard. A
   // list is kept under its key, and those who ask while it is read share the one reading.
-  // plain: the stations stay as the directory gave them, the most listened first, with a song or without.
+  // asListed: the stations stay as the directory gave them, the most listened first, with a song or without.
   // fresh: the list is read anew though one is kept.
-  function gather(key, paths, genre, wanted, done, plain, search, fresh) {
+  function gather(key, paths, genre, wanted, done, asListed, search, fresh) {
     var kept = lists[key];
     var answers = [];
     var left = paths.length;
@@ -498,7 +525,7 @@ function createStations(options) {
         if (--left) return;
         came = answers.filter(function (each) { return each; });
         found = came.length ? merge(came) : null;
-        if (found && found.length) sort(found, hand, plain);
+        if (found && found.length) sort(found, hand, asListed);
         else hand(found);
       });
     });

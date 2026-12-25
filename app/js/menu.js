@@ -7,6 +7,7 @@
   var radio = root.STATIONS ? root : require('./radio');
   var STATIONS = radio.STATIONS;
   var GENRES = radio.GENRES;
+  var FAVOURITES_AT_MOST = root.FAVOURITES_AT_MOST || require('./settings').FAVOURITES_AT_MOST;
   var CLOSE_AFTER_MS = 10000;
   // A name is typed slowly with a remote.
   var TYPING_MS = 60000;
@@ -78,12 +79,18 @@
       return settings.get('favourites').some(function (station) { return station.id === id; });
     }
 
+    function full() { return settings.get('favourites').length >= FAVOURITES_AT_MOST; }
+
     function genreName(genre) { return genre.text ? say(genre.text) : genre.name; }
 
     function musicRows() {
       var playing = radio.chosenStation(settings);
       var rows = [{ id: 'off', label: say('musicOff'), value: !playing }];
-      if (playing) rows.push({ id: 'favourite', label: say('favourite') + ' · ' + playing.name, value: isFavourite(playing.id) });
+      // With the list full the row says how many there are, in place of the empty mark.
+      if (playing) {
+        rows.push({ id: 'favourite', label: say('favourite') + ' · ' + playing.name,
+          value: isFavourite(playing.id) || (full() ? FAVOURITES_AT_MOST + '/' + FAVOURITES_AT_MOST : false) });
+      }
       if (settings.get('favourites').length) rows.push({ id: 'favourites', label: say('favourites'), value: arrow() });
       rows.push({ id: 'search', label: say('search'), value: arrow() });
       if (info.near) rows.push({ id: 'near', label: say('near'), value: arrow() });
@@ -207,6 +214,8 @@
       var kept = settings.get('favourites');
       if (!playing) return;
       if (isFavourite(playing.id)) kept = kept.filter(function (station) { return station.id !== playing.id; });
+      // No more than the TV keeps: the row says so.
+      else if (full()) return;
       else kept.push({ id: playing.id, name: playing.name, url: playing.url, genre: playing.genre });
       settings.set('favourites', kept);
     }
@@ -395,6 +404,8 @@
 
     function chooseStation(id) {
       var station = (stationsOf(listed) || []).filter(function (each) { return each.id === id; })[0];
+      var before = settings.get('station');
+      var kept;
       if (id === 'reload' && reloads(listed)) {
         focus = 0;
         load(listed, true);
@@ -402,9 +413,18 @@
       }
       if (!station) return;
       station = ofList(station);
+      if (/^rb-/.test(station.id)) {
+        settings.set('station', station);
+        // One the TV does not keep (a list of an older day may hold an address too long) cannot
+        // be played: the music goes on as it was.
+        kept = settings.get('station');
+        if (!kept || kept.id !== station.id) {
+          settings.set('station', before);
+          return;
+        }
+      }
       // The list is remembered: CH+ and CH- go along it.
       settings.set('around', stationsOf(listed).map(ofList));
-      if (/^rb-/.test(station.id)) settings.set('station', station);
       settings.set('music', station.id);
       toMain();
       emit('music');
@@ -512,6 +532,7 @@
           picture: page === 'about' ? 'kofi-qr.png' : null,
           ask: page === 'search',
           rtl: !!language().rtl,
+          // How many rows the page has in all: rows holds only those that fit on the screen.
           total: list.length,
           above: first > 0,
           below: first + VISIBLE < list.length,

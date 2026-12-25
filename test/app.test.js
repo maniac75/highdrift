@@ -1709,3 +1709,87 @@ t('a station whose address is not known leaves the music off', function () {
   assert.deepStrictEqual(w.radio.filter(function (each) { return each !== 'stop'; }), []);
   assert.deepStrictEqual(w.counted, []);
 });
+
+t('a song that comes before the catalogue does not trip the app', function () {
+  var w = world({ cached: null });
+  w.settings.set('music', 'jazz');
+  w.app.start();
+  w.radioEvents.started(JAZZ);
+  w.songs[0].done('S26 - Martini Bianco');
+  assert.strictEqual(w.screen.station, 'Radio Swiss Jazz · S26 - Martini Bianco');
+});
+
+t('a station chosen during a pause is named and waits for the video, as the one before it does', function () {
+  var two = { id: 'rb-22222222-2222-3333-4444-555555555555', name: 'Jazz Two', url: 'http://stream.example/two' };
+  var w = world();
+  var before;
+  w.app.start();
+  w.starts();
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'genre-jazz');
+  w.genres[0].done([DIRECT, two]);
+  w.app.key(OK);
+  w.radioEvents.started(DIRECT);
+  w.app.key(BACK);
+  w.app.key(PLAYPAUSE);
+  assert.strictEqual(w.radio[w.radio.length - 1], 'stop');
+  before = w.radio.length;
+  w.app.key(427);
+  assert.strictEqual(w.settings.get('music'), two.id, 'the choice is kept');
+  assert.deepStrictEqual(w.radio.slice(before).filter(function (each) { return each !== 'stop'; }), [], 'and nothing sounds over the still picture');
+  assert.strictEqual(w.screen.station, 'Jazz Two', 'its name shows');
+  assert.deepStrictEqual(w.counted, [DIRECT.id], 'the directory hears of a station when it starts');
+  w.app.key(PLAYPAUSE);
+  assert.strictEqual(w.radio[w.radio.length - 1], two.id);
+  assert.deepStrictEqual(w.counted, [DIRECT.id, two.id]);
+  w.app.key(PLAYPAUSE);
+  w.app.key(OK);
+  choose(w, 'music');
+  choose(w, 'off');
+  w.app.key(BACK);
+  before = w.radio.length;
+  w.app.key(PLAYPAUSE);
+  assert.deepStrictEqual(w.radio.slice(before).filter(function (each) { return each !== 'stop'; }), [], 'music turned off in a pause stays off');
+});
+
+t('hidden before the catalogue came, the app asks for nothing and plays nothing until it is back', function () {
+  var w = world({ cached: null });
+  w.app.start();
+  w.app.hidden();
+  w.refreshes[0](new Error('offline'), null);
+  w.advance(MINUTE);
+  assert.strictEqual(w.refreshes.length, 1, 'no asking again while hidden');
+  w.app.visible();
+  assert.strictEqual(w.refreshes.length, 2, 'it asks when it is back');
+  w.app.hidden();
+  w.refreshes[1](null, catalog());
+  assert.strictEqual(w.plays.length, 0, 'a catalogue that comes while hidden starts no video');
+  assert.strictEqual(w.log.indexOf('saver off'), -1);
+  w.app.visible();
+  assert.strictEqual(w.plays.length, 1, 'and is there when the app is back');
+  assert.strictEqual(w.refreshes.length, 2);
+});
+
+t('the clock is not drawn while the app is hidden, and is right when it is back', function () {
+  var w = world();
+  var shown;
+  w.settings.set('clock', true);
+  w.app.start();
+  w.starts();
+  shown = w.screen.clock;
+  assert.ok(shown);
+  w.app.hidden();
+  w.advance(3 * MINUTE);
+  assert.strictEqual(w.screen.clock, shown, 'no minute was drawn');
+  w.app.visible();
+  assert.notStrictEqual(w.screen.clock, shown);
+});
+
+t('the version is the same wherever it is written', function () {
+  var fs = require('fs');
+  var path = require('path');
+  var widget = /<widget[^>]*\sversion="([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, '../app/config.xml'), 'utf8'));
+  assert.strictEqual(widget && widget[1], app.APP_VERSION, 'config.xml');
+  assert.strictEqual(require('../package.json').version, app.APP_VERSION, 'package.json');
+});

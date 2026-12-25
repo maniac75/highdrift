@@ -83,6 +83,8 @@ t('leaves out what the TV cannot play, what is broken, what repeats and what is 
       listed(9, { url_resolved: 'http://stream.example/8' }),
       listed(10, { name: 'radio OCHO' }),
       listed(11, { codec: 'aac', url_resolved: 'https://stream.example/11', name: new Array(60).join('a') }),
+      // An address longer than the TV keeps: it could be listed and never played.
+      listed(12, { url_resolved: 'http://stream.example/12?token=' + new Array(480).join('k') }),
       'rubbish', null, { name: 'no fields' }
     ]);
   });
@@ -489,6 +491,70 @@ t('a server whose certificate this Node cannot place is asked again without the 
     assert.strictEqual(list.length, 1);
     assert.deepEqual(w.asked.map(function (url) { return url.split('/json')[0]; }),
       ['https://a.api.radio-browser.info', 'http://a.api.radio-browser.info']);
+    done();
+  });
+});
+
+t('a lookup that does not answer is waited for four seconds, then the servers it knows are asked', function (done) {
+  var asked = [];
+  var waits = [];
+  var late = null;
+  var silent = createStations({
+    resolve: function (found) { late = found; },
+    wait: function (ms, fn) {
+      var one = { ms: ms, fn: fn, cancelled: false };
+      waits.push(one);
+      return function () { one.cancelled = true; };
+    },
+    shuffle: function (list) { return list; },
+    probe: function (url, said) { said('A - B'); },
+    get: function (host, path, secure, got) { asked.push(host); got(null, JSON.stringify([listed(1)])); }
+  });
+  silent.list('jazz', function (list) {
+    assert.deepEqual(asked, ['de1.api.radio-browser.info']);
+    assert.strictEqual(list.length, 1);
+    // The answer that comes after all is not taken twice.
+    late(['a.api.radio-browser.info']);
+    silent.list('rock', function () {
+      assert.deepEqual(asked, ['de1.api.radio-browser.info', 'de1.api.radio-browser.info'], 'what was settled stays for its hour');
+      done();
+    });
+  });
+  assert.strictEqual(asked.length, 0, 'it waits for the lookup first');
+  assert.deepEqual(waits.map(function (one) { return one.ms; }), [4000]);
+  waits[0].fn();
+});
+
+t('a lookup that answers in time ends its wait', function (done) {
+  var w = world(function () { return JSON.stringify([listed(1)]); });
+  w.stations.list('jazz', function () {
+    assert.strictEqual(w.waits[0].ms, 4000);
+    assert.strictEqual(w.waits[0].cancelled, true);
+    done();
+  });
+});
+
+t('a long name is cut between two words, not inside one', function (done) {
+  var w = world(function () {
+    return JSON.stringify([
+      listed(1, { name: 'Blue Lake - Smooth Evening Music, Saturday Sessions' }),
+      listed(2, { name: 'Radio Uno Dos Tres Cuatro Cinco Seis SieteOchoNueve' }),
+      listed(3, { name: 'Abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz and more' }),
+      listed(4, { name: 'Exactly forty letters long, this name is' }),
+      listed(5, { name: 'FM Abcdefghijklmnopqrstuvwxyzabcdefghijklmnop' })
+    ]);
+  });
+  w.stations.list('jazz', function (list) {
+    var names = {};
+    list.forEach(function (each) { names[each.id.slice(3, 11)] = each.name; });
+    assert.deepEqual(names, {
+      '00000001': 'Blue Lake - Smooth Evening Music',
+      '00000002': 'Radio Uno Dos Tres Cuatro Cinco Seis',
+      '00000003': 'Abcdefghijklmnopqrstuvwxyzabcdefghijklmn',
+      '00000004': 'Exactly forty letters long, this name is',
+      // A cut at the only space would leave two letters.
+      '00000005': 'FM Abcdefghijklmnopqrstuvwxyzabcdefghijk'
+    });
     done();
   });
 });
@@ -958,8 +1024,11 @@ t('the relay hands the app the stations of a genre', function (done) {
           assert.strictEqual(bad.statusCode, 400);
           get('/stations?tag=jazz', { origin: 'https://page.example' }, function (page) {
             assert.strictEqual(page.statusCode, 403, 'a web page is not the app');
-            assert.strictEqual(asked.length, 2);
-            stop(done);
+            get('/stations?tag=jazz', { referer: 'https://page.example/a' }, function (pictured) {
+              assert.strictEqual(pictured.statusCode, 403, 'nor is a picture on one');
+              assert.strictEqual(asked.length, 2);
+              stop(done);
+            });
           });
         });
       });
@@ -1100,8 +1169,11 @@ t('the relay passes on that a station was chosen', function (done) {
       assert.deepEqual(counted, ['rb-' + ID]);
       get('/stations/click?id=rb-' + ID, { origin: 'http://page.example' }, function (page) {
         assert.strictEqual(page.statusCode, 403);
-        assert.strictEqual(counted.length, 1);
-        stop(done);
+        get('/stations/click?id=rb-' + ID, { referer: 'http://page.example/a' }, function (pictured) {
+          assert.strictEqual(pictured.statusCode, 403);
+          assert.strictEqual(counted.length, 1);
+          stop(done);
+        });
       });
     });
   });
