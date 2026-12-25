@@ -12,7 +12,7 @@ var song = require('./song');
 var directory = require('./stations');
 
 var NAME = 'highdrift';
-var VERSION = '2.0.2';
+var VERSION = '2.0.0';
 var PORT = 18743;
 var HOST = 'sylvan.apple.com';
 var VIDEO_PATH = /^(\/Aerials\/2x)?\/Videos\/[\w.-]+\.(mov|mp4)$/;
