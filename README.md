@@ -4,6 +4,12 @@ Apple's aerial videos, full screen, on Samsung TVs (Tizen).
 
 The app reads the catalogue Apple publishes and plays the videos from Apple's servers. It ships no videos or thumbnails of its own, so the whole app is only 0.41 MB.
 
+![The menu of Highdrift over the picture, with the name of the place and the clock](docs/img/menu.jpg)
+
+![The music menu: search, favorites, near me and the genres](docs/img/music.jpg)
+
+The landscape in these pictures is a drawing. On the TV, Apple's video plays there.
+
 ## What it does
 
 - Plays the videos in random order, with no repeats until every one has been seen, and never two of the same place in a row while another place is left.
